@@ -30,8 +30,8 @@ export function InventoryModule() {
   const { activeColor } = useTheme();
   const { inventory, addInventoryItem, updateInventoryItem, deleteInventoryItem } = useData();
 
-  // List view by default
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  // Grid view by default
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>({ preset: 'all' });

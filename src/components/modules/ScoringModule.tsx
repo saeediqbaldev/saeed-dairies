@@ -28,8 +28,8 @@ export function ScoringModule() {
   const { activeColor } = useTheme();
   const { scores, animals, addAnimalScore, updateAnimalScore, deleteAnimalScore } = useData();
 
-  // List view by default
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  // Grid view by default
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>({ preset: 'all' });
 

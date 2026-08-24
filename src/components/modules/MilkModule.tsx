@@ -32,8 +32,8 @@ export function MilkModule() {
   const { currentUser, isAdminOrChief } = useAuth();
   const { milkRecords, animals, addMilkRecord, updateMilkRecord, deleteMilkRecord, requestUpdateApproval, activeFarmId } = useData();
 
-  // List view by default
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  // Grid view by default
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [shiftFilter, setShiftFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>({ preset: 'all' });

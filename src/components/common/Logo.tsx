@@ -64,14 +64,14 @@ export function Logo({
       </svg>
 
       {showText && (
-        <div className="flex flex-col leading-none">
+        <div className="hidden xs:flex flex-col leading-none">
           <span
-            className="font-black tracking-tight text-base sm:text-lg"
+            className="font-black tracking-tight text-sm sm:text-base"
             style={{ color: textColor || 'inherit' }}
           >
             Saeed <span className="text-[#0B8D74] dark:text-[#34D399]">Dairies</span>
           </span>
-          <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mt-0.5">
+          <span className="text-[9px] sm:text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mt-0.5">
             Smart Farm OS
           </span>
         </div>

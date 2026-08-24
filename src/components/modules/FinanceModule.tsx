@@ -35,8 +35,8 @@ export function FinanceModule() {
   const { currentUser, isAdminOrChief } = useAuth();
   const { transactions, addTransaction, updateTransaction, deleteTransaction, requestUpdateApproval, activeFarmId } = useData();
 
-  // List view by default
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  // Grid view by default
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>({ preset: 'all' });

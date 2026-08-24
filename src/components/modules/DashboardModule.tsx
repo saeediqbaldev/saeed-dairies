@@ -51,6 +51,8 @@ import { useAuth } from '@/lib/auth/context';
 import { useData } from '@/lib/data/context';
 import { ActiveModuleId } from '../layout/Sidebar';
 import { CustomChartTooltip } from '../common/CustomChartTooltip';
+import { ActivityLogItem } from '@/lib/types';
+import { formatTime12h, formatDateUTC5, formatDateTimeUTC5 } from '@/lib/dateUtils';
 
 interface DashboardModuleProps {
   onNavigate: (module: ActiveModuleId) => void;
@@ -81,6 +83,18 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
   const [milkChartType, setMilkChartType] = useState<ChartType>('area');
   const [herdChartType, setHerdChartType] = useState<PieChartType>('donut');
   const [activityFilter, setActivityFilter] = useState<'all' | 'milking' | 'health' | 'breeding' | 'finance'>('all');
+  const [viewingActivity, setViewingActivity] = useState<ActivityLogItem | null>(null);
+
+  // Close activity modal on ESC
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setViewingActivity(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Permission flags
   const canSeeHerd = hasAccess('canAccessHerd');
@@ -729,15 +743,17 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
             filteredActivities.slice(0, 8).map(act => (
               <div
                 key={act.id}
-                className="flex items-start justify-between py-3.5 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 px-2 rounded-2xl transition gap-3"
+                onClick={() => setViewingActivity(act)}
+                className="flex items-start justify-between py-3.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 px-2.5 rounded-2xl transition gap-3 cursor-pointer group"
+                title="Click to view full activity audit details"
               >
                 <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800">
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 transition">
                     {getActivityIcon(act.entityType || act.module)}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-slate-900 dark:text-white">
+                      <span className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">
                         {act.description}
                       </span>
                       {act.action && (
@@ -757,9 +773,9 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                     <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
                       <span>By: <span className="font-semibold text-slate-600 dark:text-slate-300">{act.userName || 'Operator'}</span></span>
                       <span>•</span>
-                      <span className="flex items-center gap-1 font-mono text-[10px]">
-                        <Clock className="h-3 w-3" />
-                        {new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      <span className="flex items-center gap-1 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        <Clock className="h-3 w-3 text-emerald-600" />
+                        {formatTime12h(act.timestamp)} (PKT) • {formatDateUTC5(act.timestamp)}
                       </span>
                     </div>
                   </div>
@@ -812,6 +828,117 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
           })}
         </div>
       </div>
+
+      {/* ACTIVITY FULL DETAILS MODAL (Admin & Chief) */}
+      {viewingActivity && (
+        <div
+          onClick={e => {
+            if (e.target === e.currentTarget) setViewingActivity(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in"
+        >
+          <div className="w-full max-w-lg rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <div className="flex items-center gap-3">
+                <div
+                  className="flex h-10 w-10 items-center justify-center rounded-2xl text-white font-bold shadow-md"
+                  style={{ backgroundColor: activeColor.primary }}
+                >
+                  <Activity className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-lg text-slate-900 dark:text-white">
+                    Farm Activity Audit Record
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                    Audit ID: #{viewingActivity.id}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setViewingActivity(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <span className="sr-only">Close</span>
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-3.5 text-xs">
+              <div className="rounded-2xl border border-border bg-slate-50 p-3.5 dark:bg-slate-800/60">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                  Event Description
+                </span>
+                <p className="font-bold text-sm text-slate-900 dark:text-white leading-relaxed">
+                  {viewingActivity.description}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-border bg-slate-50 p-3 dark:bg-slate-800/60">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
+                    Module / Entity
+                  </span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200">
+                    {viewingActivity.module || viewingActivity.entityType || 'General Farm'}
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-border bg-slate-50 p-3 dark:bg-slate-800/60">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
+                    Action Type
+                  </span>
+                  <span className="rounded-md bg-emerald-100 px-2 py-0.5 font-mono font-bold text-[10px] text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 uppercase">
+                    {viewingActivity.action || 'LOG'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-border bg-slate-50 p-3 dark:bg-slate-800/60">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
+                    Logged By Personnel
+                  </span>
+                  <p className="font-bold text-slate-800 dark:text-slate-200">{viewingActivity.userName}</p>
+                  <p className="text-[10px] text-emerald-600 font-semibold">{viewingActivity.userRole}</p>
+                </div>
+
+                <div className="rounded-2xl border border-border bg-slate-50 p-3 dark:bg-slate-800/60">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
+                    Timestamp (PKT / UTC+5)
+                  </span>
+                  <p className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                    {formatTime12h(viewingActivity.timestamp)}
+                  </p>
+                  <p className="text-[10px] text-slate-400 font-mono">
+                    {formatDateUTC5(viewingActivity.timestamp)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-slate-50 p-3 dark:bg-slate-800/60">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
+                  Farm Branch / Facility
+                </span>
+                <p className="font-bold text-slate-800 dark:text-slate-200">
+                  {viewingActivity.farmId
+                    ? farms.find(f => f.id === viewingActivity.farmId)?.name || viewingActivity.farmId
+                    : 'Global / All Facilities'}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end border-t border-border pt-4">
+              <button
+                onClick={() => setViewingActivity(null)}
+                className="rounded-xl border border-border px-5 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

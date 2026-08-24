@@ -28,8 +28,8 @@ export function FeedModule() {
   const { activeColor } = useTheme();
   const { feedRations, addFeedRation, updateFeedRation, deleteFeedRation } = useData();
 
-  // List view by default
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  // Grid view by default
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [targetFilter, setTargetFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>({ preset: 'all' });

@@ -34,8 +34,8 @@ export function EmployeeModule() {
   const { currentUser, isAdminOrChief } = useAuth();
   const { employees, addEmployee, updateEmployee, deleteEmployee, requestUpdateApproval, activeFarmId } = useData();
 
-  // List view by default
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  // Grid view by default
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>({ preset: 'all' });

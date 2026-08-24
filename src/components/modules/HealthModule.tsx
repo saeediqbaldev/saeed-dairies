@@ -33,8 +33,8 @@ export function HealthModule() {
   const { currentUser, isAdminOrChief } = useAuth();
   const { healthRecords, animals, addHealthRecord, updateHealthRecord, deleteHealthRecord, requestUpdateApproval, activeFarmId } = useData();
 
-  // List view by default
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  // Grid view by default
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>({ preset: 'all' });

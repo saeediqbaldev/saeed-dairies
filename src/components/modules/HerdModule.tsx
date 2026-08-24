@@ -39,8 +39,8 @@ export function HerdModule() {
   const { currentUser, isAdminOrChief } = useAuth();
   const { animals, addAnimal, updateAnimal, deleteAnimal, requestUpdateApproval, activeFarmId } = useData();
 
-  // Set List View as DEFAULT
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  // Set Grid View as DEFAULT
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [stageFilter, setStageFilter] = useState<string>('all');
   const [breedFilter, setBreedFilter] = useState<string>('all');
