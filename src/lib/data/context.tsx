@@ -1,0 +1,557 @@
+'use client';
+
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import {
+  Animal,
+  MilkRecord,
+  HealthRecord,
+  BreedingRecord,
+  FeedRation,
+  FinancialTransaction,
+  Employee,
+  InventoryItem,
+  CropField,
+  AnimalScore,
+  NotificationItem,
+  ActivityLogItem,
+} from '../types';
+import {
+  INITIAL_ANIMALS,
+  INITIAL_MILK_RECORDS,
+  INITIAL_HEALTH_RECORDS,
+  INITIAL_BREEDING_RECORDS,
+  INITIAL_FEED_RATIONS,
+  INITIAL_TRANSACTIONS,
+  INITIAL_EMPLOYEES,
+  INITIAL_INVENTORY,
+  INITIAL_CROPS,
+  INITIAL_ANIMAL_SCORES,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_ACTIVITY_LOGS,
+} from './mockData';
+
+interface DataContextType {
+  animals: Animal[];
+  milkRecords: MilkRecord[];
+  healthRecords: HealthRecord[];
+  breedingRecords: BreedingRecord[];
+  feedRations: FeedRation[];
+  transactions: FinancialTransaction[];
+  employees: Employee[];
+  inventory: InventoryItem[];
+  crops: CropField[];
+  scores: AnimalScore[];
+  notifications: NotificationItem[];
+  activities: ActivityLogItem[];
+
+  // Mutations
+  addAnimal: (animal: Omit<Animal, 'id' | 'createdAt'>) => void;
+  updateAnimal: (id: string, animal: Partial<Animal>) => void;
+  deleteAnimal: (id: string) => void;
+
+  addMilkRecord: (record: Omit<MilkRecord, 'id' | 'createdAt'>) => void;
+  deleteMilkRecord: (id: string) => void;
+
+  addHealthRecord: (record: Omit<HealthRecord, 'id' | 'createdAt'>) => void;
+  updateHealthRecord: (id: string, record: Partial<HealthRecord>) => void;
+  deleteHealthRecord: (id: string) => void;
+
+  addBreedingRecord: (record: Omit<BreedingRecord, 'id' | 'createdAt'>) => void;
+  updateBreedingRecord: (id: string, record: Partial<BreedingRecord>) => void;
+  deleteBreedingRecord: (id: string) => void;
+
+  addFeedRation: (ration: Omit<FeedRation, 'id' | 'createdAt'>) => void;
+  updateFeedRation: (id: string, ration: Partial<FeedRation>) => void;
+  deleteFeedRation: (id: string) => void;
+
+  addTransaction: (tx: Omit<FinancialTransaction, 'id' | 'createdAt'>) => void;
+  deleteTransaction: (id: string) => void;
+
+  addEmployee: (emp: Omit<Employee, 'id' | 'createdAt'>) => void;
+  updateEmployee: (id: string, emp: Partial<Employee>) => void;
+  deleteEmployee: (id: string) => void;
+
+  addInventoryItem: (item: Omit<InventoryItem, 'id' | 'createdAt'>) => void;
+  updateInventoryItem: (id: string, item: Partial<InventoryItem>) => void;
+  deleteInventoryItem: (id: string) => void;
+
+  addCropField: (field: Omit<CropField, 'id' | 'createdAt'>) => void;
+  updateCropField: (id: string, field: Partial<CropField>) => void;
+  deleteCropField: (id: string) => void;
+
+  addAnimalScore: (score: Omit<AnimalScore, 'id' | 'createdAt'>) => void;
+  deleteAnimalScore: (id: string) => void;
+
+  markNotificationAsRead: (id: string) => void;
+  markAllNotificationsAsRead: () => void;
+  logActivity: (action: ActivityLogItem['action'], module: string, description: string) => void;
+}
+
+const DataContext = createContext<DataContextType | undefined>(undefined);
+
+export function DataProvider({ children }: { children: React.ReactNode }) {
+  const [animals, setAnimals] = useState<Animal[]>(INITIAL_ANIMALS);
+  const [milkRecords, setMilkRecords] = useState<MilkRecord[]>(INITIAL_MILK_RECORDS);
+  const [healthRecords, setHealthRecords] = useState<HealthRecord[]>(INITIAL_HEALTH_RECORDS);
+  const [breedingRecords, setBreedingRecords] = useState<BreedingRecord[]>(INITIAL_BREEDING_RECORDS);
+  const [feedRations, setFeedRations] = useState<FeedRation[]>(INITIAL_FEED_RATIONS);
+  const [transactions, setTransactions] = useState<FinancialTransaction[]>(INITIAL_TRANSACTIONS);
+  const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
+  const [inventory, setInventory] = useState<InventoryItem[]>(INITIAL_INVENTORY);
+  const [crops, setCrops] = useState<CropField[]>(INITIAL_CROPS);
+  const [scores, setScores] = useState<AnimalScore[]>(INITIAL_ANIMAL_SCORES);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [activities, setActivities] = useState<ActivityLogItem[]>(INITIAL_ACTIVITY_LOGS);
+
+  // Load from localStorage if present
+  useEffect(() => {
+    try {
+      const load = (key: string, setter: (val: any) => void) => {
+        const item = localStorage.getItem(`saeed_data_${key}`);
+        if (item) setter(JSON.parse(item));
+      };
+      load('animals', setAnimals);
+      load('milk', setMilkRecords);
+      load('health', setHealthRecords);
+      load('breeding', setBreedingRecords);
+      load('feed', setFeedRations);
+      load('finance', setTransactions);
+      load('employees', setEmployees);
+      load('inventory', setInventory);
+      load('crops', setCrops);
+      load('scores', setScores);
+      load('notifications', setNotifications);
+      load('activities', setActivities);
+    } catch (e) {
+      console.error('Error loading saved farm data', e);
+    }
+  }, []);
+
+  const saveToStorage = (key: string, data: any) => {
+    try {
+      localStorage.setItem(`saeed_data_${key}`, JSON.stringify(data));
+    } catch (e) {
+      console.error(`Error saving ${key} to localStorage`, e);
+    }
+  };
+
+  const logActivity = (
+    action: ActivityLogItem['action'],
+    module: string,
+    description: string
+  ) => {
+    const newLog: ActivityLogItem = {
+      id: `act-${Date.now()}`,
+      action,
+      module,
+      description,
+      userName: 'Saeeddev',
+      userRole: 'Farm Owner & Super Admin',
+      timestamp: new Date().toISOString(),
+    };
+    setActivities(prev => {
+      const updated = [newLog, ...prev];
+      saveToStorage('activities', updated);
+      return updated;
+    });
+  };
+
+  // --- Animal Mutators ---
+  const addAnimal = (animalData: Omit<Animal, 'id' | 'createdAt'>) => {
+    const newAnimal: Animal = {
+      ...animalData,
+      id: `sd-${Date.now().toString().slice(-4)}`,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setAnimals(prev => {
+      const updated = [newAnimal, ...prev];
+      saveToStorage('animals', updated);
+      return updated;
+    });
+    logActivity('CREATE', 'Herd', `Registered new animal ${newAnimal.tagNumber} (${newAnimal.breed})`);
+  };
+
+  const updateAnimal = (id: string, animalData: Partial<Animal>) => {
+    setAnimals(prev => {
+      const updated = prev.map(a => (a.id === id ? { ...a, ...animalData } : a));
+      saveToStorage('animals', updated);
+      return updated;
+    });
+    logActivity('UPDATE', 'Herd', `Updated records for animal ID: ${id}`);
+  };
+
+  const deleteAnimal = (id: string) => {
+    const target = animals.find(a => a.id === id);
+    setAnimals(prev => {
+      const updated = prev.filter(a => a.id !== id);
+      saveToStorage('animals', updated);
+      return updated;
+    });
+    logActivity('DELETE', 'Herd', `Removed animal ${target?.tagNumber || id} from herd`);
+  };
+
+  // --- Milk Mutators ---
+  const addMilkRecord = (rec: Omit<MilkRecord, 'id' | 'createdAt'>) => {
+    const newRec: MilkRecord = {
+      ...rec,
+      id: `milk-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    setMilkRecords(prev => {
+      const updated = [newRec, ...prev];
+      saveToStorage('milk', updated);
+      return updated;
+    });
+    // Update animal's daily avg
+    updateAnimal(rec.animalId, { dailyAvgMilk: rec.yieldLiters });
+    logActivity('MILK_LOG', 'Milk', `Recorded ${rec.shift} milk yield of ${rec.yieldLiters}L for ${rec.animalTag}`);
+  };
+
+  const deleteMilkRecord = (id: string) => {
+    setMilkRecords(prev => {
+      const updated = prev.filter(m => m.id !== id);
+      saveToStorage('milk', updated);
+      return updated;
+    });
+  };
+
+  // --- Health Mutators ---
+  const addHealthRecord = (rec: Omit<HealthRecord, 'id' | 'createdAt'>) => {
+    const newRec: HealthRecord = {
+      ...rec,
+      id: `hlth-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    setHealthRecords(prev => {
+      const updated = [newRec, ...prev];
+      saveToStorage('health', updated);
+      return updated;
+    });
+    logActivity('CREATE', 'Health', `Logged ${rec.type} (${rec.disease}) for animal ${rec.animalTag}`);
+
+    // If withdrawal period, trigger notification
+    if (rec.withdrawalDays > 0) {
+      const notif: NotificationItem = {
+        id: `notif-${Date.now()}`,
+        title: `Active Withdrawal: ${rec.animalTag}`,
+        titleUrdu: `دودھ سپلائی پر پابندی: ${rec.animalTag}`,
+        titlePashto: `د شیدو بندیز خبرداری: ${rec.animalTag}`,
+        message: `Drug withdrawal active for ${rec.withdrawalDays} days due to ${rec.disease}.`,
+        type: 'MilkQuality',
+        severity: 'danger',
+        isRead: false,
+        dueDate: rec.withdrawalEndDate,
+        module: 'Health',
+        createdAt: new Date().toISOString(),
+      };
+      setNotifications(prev => [notif, ...prev]);
+    }
+  };
+
+  const updateHealthRecord = (id: string, data: Partial<HealthRecord>) => {
+    setHealthRecords(prev => {
+      const updated = prev.map(h => (h.id === id ? { ...h, ...data } : h));
+      saveToStorage('health', updated);
+      return updated;
+    });
+  };
+
+  const deleteHealthRecord = (id: string) => {
+    setHealthRecords(prev => {
+      const updated = prev.filter(h => h.id !== id);
+      saveToStorage('health', updated);
+      return updated;
+    });
+  };
+
+  // --- Breeding Mutators ---
+  const addBreedingRecord = (rec: Omit<BreedingRecord, 'id' | 'createdAt'>) => {
+    const newRec: BreedingRecord = {
+      ...rec,
+      id: `brd-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    setBreedingRecords(prev => {
+      const updated = [newRec, ...prev];
+      saveToStorage('breeding', updated);
+      return updated;
+    });
+    logActivity('CREATE', 'Breeding', `Recorded ${rec.eventType} event for ${rec.animalTag}`);
+  };
+
+  const updateBreedingRecord = (id: string, data: Partial<BreedingRecord>) => {
+    setBreedingRecords(prev => {
+      const updated = prev.map(b => (b.id === id ? { ...b, ...data } : b));
+      saveToStorage('breeding', updated);
+      return updated;
+    });
+  };
+
+  const deleteBreedingRecord = (id: string) => {
+    setBreedingRecords(prev => {
+      const updated = prev.filter(b => b.id !== id);
+      saveToStorage('breeding', updated);
+      return updated;
+    });
+  };
+
+  // --- Feed Mutators ---
+  const addFeedRation = (ration: Omit<FeedRation, 'id' | 'createdAt'>) => {
+    const newRation: FeedRation = {
+      ...ration,
+      id: `rat-${Date.now()}`,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setFeedRations(prev => {
+      const updated = [newRation, ...prev];
+      saveToStorage('feed', updated);
+      return updated;
+    });
+    logActivity('CREATE', 'Feed', `Created ration formulation: ${newRation.name}`);
+  };
+
+  const updateFeedRation = (id: string, data: Partial<FeedRation>) => {
+    setFeedRations(prev => {
+      const updated = prev.map(r => (r.id === id ? { ...r, ...data } : r));
+      saveToStorage('feed', updated);
+      return updated;
+    });
+  };
+
+  const deleteFeedRation = (id: string) => {
+    setFeedRations(prev => {
+      const updated = prev.filter(r => r.id !== id);
+      saveToStorage('feed', updated);
+      return updated;
+    });
+  };
+
+  // --- Finance Mutators ---
+  const addTransaction = (tx: Omit<FinancialTransaction, 'id' | 'createdAt'>) => {
+    const newTx: FinancialTransaction = {
+      ...tx,
+      id: `txn-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    setTransactions(prev => {
+      const updated = [newTx, ...prev];
+      saveToStorage('finance', updated);
+      return updated;
+    });
+    logActivity('CREATE', 'Finance', `Logged ${tx.type} transaction of PKR ${tx.amount.toLocaleString()} (${tx.category})`);
+  };
+
+  const deleteTransaction = (id: string) => {
+    setTransactions(prev => {
+      const updated = prev.filter(t => t.id !== id);
+      saveToStorage('finance', updated);
+      return updated;
+    });
+  };
+
+  // --- Employee Mutators ---
+  const addEmployee = (emp: Omit<Employee, 'id' | 'createdAt'>) => {
+    const newEmp: Employee = {
+      ...emp,
+      id: `emp-${Date.now()}`,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setEmployees(prev => {
+      const updated = [newEmp, ...prev];
+      saveToStorage('employees', updated);
+      return updated;
+    });
+    logActivity('CREATE', 'Employees', `Added employee profile: ${newEmp.name} (${newEmp.role})`);
+  };
+
+  const updateEmployee = (id: string, data: Partial<Employee>) => {
+    setEmployees(prev => {
+      const updated = prev.map(e => (e.id === id ? { ...e, ...data } : e));
+      saveToStorage('employees', updated);
+      return updated;
+    });
+  };
+
+  const deleteEmployee = (id: string) => {
+    setEmployees(prev => {
+      const updated = prev.filter(e => e.id !== id);
+      saveToStorage('employees', updated);
+      return updated;
+    });
+  };
+
+  // --- Inventory Mutators ---
+  const addInventoryItem = (item: Omit<InventoryItem, 'id' | 'createdAt'>) => {
+    const newItem: InventoryItem = {
+      ...item,
+      id: `inv-${Date.now()}`,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setInventory(prev => {
+      const updated = [newItem, ...prev];
+      saveToStorage('inventory', updated);
+      return updated;
+    });
+    logActivity('CREATE', 'Inventory', `Added stock item: ${newItem.name} (${newItem.quantity} ${newItem.unit})`);
+  };
+
+  const updateInventoryItem = (id: string, data: Partial<InventoryItem>) => {
+    setInventory(prev => {
+      const updated = prev.map(i => (i.id === id ? { ...i, ...data } : i));
+      saveToStorage('inventory', updated);
+      return updated;
+    });
+    logActivity('UPDATE', 'Inventory', `Updated inventory item ID: ${id}`);
+  };
+
+  const deleteInventoryItem = (id: string) => {
+    setInventory(prev => {
+      const updated = prev.filter(i => i.id !== id);
+      saveToStorage('inventory', updated);
+      return updated;
+    });
+  };
+
+  // --- Crops Mutators ---
+  const addCropField = (field: Omit<CropField, 'id' | 'createdAt'>) => {
+    const newField: CropField = {
+      ...field,
+      id: `crp-${Date.now()}`,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setCrops(prev => {
+      const updated = [newField, ...prev];
+      saveToStorage('crops', updated);
+      return updated;
+    });
+    logActivity('CREATE', 'Crops', `Registered field plot: ${newField.fieldName} (${newField.totalAcres} Acres)`);
+  };
+
+  const updateCropField = (id: string, data: Partial<CropField>) => {
+    setCrops(prev => {
+      const updated = prev.map(c => (c.id === id ? { ...c, ...data } : c));
+      saveToStorage('crops', updated);
+      return updated;
+    });
+  };
+
+  const deleteCropField = (id: string) => {
+    setCrops(prev => {
+      const updated = prev.filter(c => c.id !== id);
+      saveToStorage('crops', updated);
+      return updated;
+    });
+  };
+
+  // --- Animal Scores Mutators ---
+  const addAnimalScore = (score: Omit<AnimalScore, 'id' | 'createdAt'>) => {
+    const newScore: AnimalScore = {
+      ...score,
+      id: `scr-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    setScores(prev => {
+      const updated = [newScore, ...prev];
+      saveToStorage('scores', updated);
+      return updated;
+    });
+    // Update animal's BCS
+    updateAnimal(score.animalId, { bcsScore: score.bcsScore });
+    logActivity('UPDATE', 'Scoring', `Recorded BCS ${score.bcsScore} and Conformation Score ${score.overallScore} for ${score.animalTag}`);
+  };
+
+  const deleteAnimalScore = (id: string) => {
+    setScores(prev => {
+      const updated = prev.filter(s => s.id !== id);
+      saveToStorage('scores', updated);
+      return updated;
+    });
+  };
+
+  // --- Notifications Mutators ---
+  const markNotificationAsRead = (id: string) => {
+    setNotifications(prev => {
+      const updated = prev.map(n => (n.id === id ? { ...n, isRead: true } : n));
+      saveToStorage('notifications', updated);
+      return updated;
+    });
+  };
+
+  const markAllNotificationsAsRead = () => {
+    setNotifications(prev => {
+      const updated = prev.map(n => ({ ...n, isRead: true }));
+      saveToStorage('notifications', updated);
+      return updated;
+    });
+  };
+
+  return (
+    <DataContext.Provider
+      value={{
+        animals,
+        milkRecords,
+        healthRecords,
+        breedingRecords,
+        feedRations,
+        transactions,
+        employees,
+        inventory,
+        crops,
+        scores,
+        notifications,
+        activities,
+
+        addAnimal,
+        updateAnimal,
+        deleteAnimal,
+
+        addMilkRecord,
+        deleteMilkRecord,
+
+        addHealthRecord,
+        updateHealthRecord,
+        deleteHealthRecord,
+
+        addBreedingRecord,
+        updateBreedingRecord,
+        deleteBreedingRecord,
+
+        addFeedRation,
+        updateFeedRation,
+        deleteFeedRation,
+
+        addTransaction,
+        deleteTransaction,
+
+        addEmployee,
+        updateEmployee,
+        deleteEmployee,
+
+        addInventoryItem,
+        updateInventoryItem,
+        deleteInventoryItem,
+
+        addCropField,
+        updateCropField,
+        deleteCropField,
+
+        addAnimalScore,
+        deleteAnimalScore,
+
+        markNotificationAsRead,
+        markAllNotificationsAsRead,
+        logActivity,
+      }}
+    >
+      {children}
+    </DataContext.Provider>
+  );
+}
+
+export function useData() {
+  const context = useContext(DataContext);
+  if (!context) {
+    throw new Error('useData must be used within a DataProvider');
+  }
+  return context;
+}

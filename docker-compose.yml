@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  saeed-dairies-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: saeed-dairies-app
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=file:/app/data/saeed_dairies.db
+      - NEXT_PUBLIC_APP_NAME=Saeed Dairies
+      - ADMIN_USERNAME=Saeeddev
+      - ADMIN_PASSWORD=Saeed@@2026
+      - JWT_SECRET=saeed-dairies-jwt-secret-key-2026-super-secure
+    volumes:
+      - saeed_dairies_data:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider http://localhost:3000/api/graphql || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  saeed_dairies_data:
+    name: saeed_dairies_data
+    driver: local

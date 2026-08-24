@@ -1,0 +1,300 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  username     String        @unique
+  password     String
+  fullName     String
+  email        String?
+  role         String        @default("Farm Manager")
+  phone        String?
+  cnic         String?
+  avatar       String?
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  moduleAccess ModuleAccess?
+}
+
+model ModuleAccess {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canAccessHerd     Boolean  @default(true)
+  canAccessMilk     Boolean  @default(true)
+  canAccessHealth   Boolean  @default(true)
+  canAccessBreeding Boolean  @default(true)
+  canAccessFeed     Boolean  @default(true)
+  canAccessFinance  Boolean  @default(true)
+  canAccessEmployees Boolean @default(true)
+  canAccessInventory Boolean @default(true)
+  canAccessCrops    Boolean  @default(true)
+  canAccessAnalytics Boolean @default(true)
+  canAccessScoring  Boolean  @default(true)
+  updatedAt         DateTime @updatedAt
+}
+
+model Animal {
+  id             String         @id @default(cuid())
+  tagNumber      String         @unique
+  name           String?
+  species        String         @default("Cow") // Cow, Buffalo
+  breed          String         // Sahiwal, Holstein Friesian, Jersey, Nili-Ravi, Cholistani, Crossbreed
+  gender         String         @default("Female") // Female, Male
+  dob            DateTime
+  stage          String         // Calf, Heifer, Lactating, Dry, Pregnant, Breeding Bull
+  shedGroup      String         // Shed A - Lactating, Shed B - High Yield, Shed C - Maternity, Shed D - Calves, Shed E - Bulls
+  damTag         String?
+  sireTag        String?
+  rfidNumber     String?
+  photoUrl       String?
+  status         String         @default("Active") // Active, Sold, Deceased, Quarantined
+  purchaseDate   DateTime?
+  purchasePrice  Float?
+  bcsScore       Float?         @default(3.5)
+  dailyAvgMilk   Float?         @default(0.0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  milkRecords    MilkRecord[]
+  healthRecords  HealthRecord[]
+  breedingRecords BreedingRecord[]
+  scores         AnimalScore[]
+}
+
+model MilkRecord {
+  id             String    @id @default(cuid())
+  animalId       String
+  animal         Animal    @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  animalTag      String
+  date           DateTime  @default(now())
+  shift          String    // Morning, Evening, Afternoon
+  yieldLiters    Float
+  fatPercent     Float?    @default(4.2)
+  snfPercent     Float?    @default(8.8)
+  proteinPercent Float?    @default(3.4)
+  scc            Int?      @default(150) // Somatic Cell Count in '000/ml
+  temperature    Float?    @default(4.0) // Chilling temperature
+  supervisor     String?
+  notes          String?
+  createdAt      DateTime  @default(now())
+}
+
+model HealthRecord {
+  id                String    @id @default(cuid())
+  animalId          String
+  animal            Animal    @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  animalTag         String
+  type              String    // Vaccination, Treatment, Deworming, Checkup, Surgery
+  disease           String
+  diagnosisDate     DateTime  @default(now())
+  treatmentDate     DateTime  @default(now())
+  medication        String?
+  dosage            String?
+  withdrawalDays    Int?      @default(0)
+  withdrawalEndDate DateTime?
+  vetName           String
+  cost              Float     @default(0.0)
+  status            String    @default("Resolved") // Scheduled, Ongoing, Resolved, Critical
+  notes             String?
+  createdAt         DateTime  @default(now())
+}
+
+model BreedingRecord {
+  id                 String    @id @default(cuid())
+  animalId           String
+  animal             Animal    @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  animalTag          String
+  eventType          String    // Heat, Insemination, PregnancyCheck, Calving, Abort
+  eventDate          DateTime  @default(now())
+  sireTag            String?
+  semenBatch         String?
+  inseminator        String?
+  pdStatus           String?   // Pending, Confirmed_Pregnant, Not_Pregnant
+  expectedCalvingDate DateTime?
+  actualCalvingDate  DateTime?
+  calfTag            String?
+  calfGender         String?
+  calvingEase        String?   // Normal, Assisted, Difficult, Caesarean
+  notes              String?
+  createdAt          DateTime  @default(now())
+}
+
+model FeedRation {
+  id               String   @id @default(cuid())
+  name             String
+  targetGroup      String   // Lactating High Yield, Lactating Moderate, Dry Cows, Calves, Heifers, Bulls
+  dryMatterPercent Float    @default(45.0)
+  concentrateKg    Float    @default(6.0)
+  silageKg         Float    @default(20.0)
+  greenFodderKg    Float    @default(15.0)
+  mineralMixGram   Float    @default(100.0)
+  waterLiters      Float    @default(60.0)
+  dailyCostPerHead Float    @default(450.0)
+  notes            String?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model FeedDistribution {
+  id                 String   @id @default(cuid())
+  date               DateTime @default(now())
+  rationId           String?
+  rationName         String
+  shedGroup          String
+  totalAnimals       Int
+  totalKgDistributed Float
+  totalCost          Float
+  distributedBy      String
+  createdAt          DateTime @default(now())
+}
+
+model FinancialTransaction {
+  id            String   @id @default(cuid())
+  type          String   // Income, Expense
+  category      String   // Milk_Sales, Livestock_Sales, Feed_Purchase, Vet_Medicine, Salaries, Utilities_Fuel, Equipment_Maint, Crop_Input, Miscellaneous
+  amount        Float
+  date          DateTime @default(now())
+  description   String
+  invoiceNo     String?
+  paymentMethod String   @default("Bank_Transfer") // Cash, Bank_Transfer, Cheque, Mobile_Wallet
+  reference     String?
+  partyName     String?
+  createdAt     DateTime @default(now())
+}
+
+model Employee {
+  id                String       @id @default(cuid())
+  name              String
+  role              String       // Farm Manager, Senior Vet, Milking Tech, Feed Specialist, Accountant, Agronomist, Worker
+  cnic              String?
+  phone             String?
+  email             String?
+  basicSalary       Float        @default(35000.0)
+  allowances        Float        @default(0.0)
+  joiningDate       DateTime     @default(now())
+  status            String       @default("Active") // Active, On_Leave, Terminated
+  performanceRating Float        @default(4.5)
+  assignedShed      String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  salarySlips       SalarySlip[]
+}
+
+model SalarySlip {
+  id            String   @id @default(cuid())
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeName  String
+  monthYear     String   // e.g. "August 2026"
+  basicSalary   Float
+  bonus         Float    @default(0.0)
+  deductions    Float    @default(0.0)
+  netSalary     Float
+  paymentDate   DateTime @default(now())
+  status        String   @default("Paid") // Paid, Pending
+  paymentMethod String   @default("Bank_Transfer")
+  notes         String?
+  createdAt     DateTime @default(now())
+}
+
+model EmployeeTask {
+  id             String   @id @default(cuid())
+  title          String
+  description    String?
+  assignedToName String
+  dueDate        DateTime
+  priority       String   @default("Medium") // Low, Medium, High, Urgent
+  status         String   @default("Pending") // Pending, In_Progress, Completed
+  category       String   // Milking, Feeding, Vet, Field, Maintenance, Admin
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model InventoryItem {
+  id               String   @id @default(cuid())
+  itemCode         String   @unique
+  name             String
+  category         String   // Feed_Fodder, Veterinary_Drugs, Milking_Supplies, Semen_Straws, Farm_Equipment, Fertilizers_Seeds, General_Supplies
+  quantity         Float
+  unit             String   // kg, bags, liters, doses, straws, units
+  minThreshold     Float
+  unitPrice        Float
+  location         String   // Warehouse A, Cold Storage, Med Room, Shed 1 Feed Room
+  supplier         String?
+  lastRestockedDate DateTime @default(now())
+  status           String   @default("In_Stock") // In_Stock, Low_Stock, Out_of_Stock
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model CropField {
+  id                 String    @id @default(cuid())
+  fieldName          String    // e.g., Pivot 1 - North, Plot 4 - Riverbank
+  location           String?
+  totalAcres         Float
+  cropType           String    // Lucerne_Alfalfa, Maize_Corn_Silage, Rhodes_Grass, Berseem_Clover, Sorghum, Oats
+  soilType           String?   // Loam, Sandy Loam, Clay Loam
+  sowingDate         DateTime
+  expectedHarvestDate DateTime
+  actualHarvestDate  DateTime?
+  estimatedYieldTons Float
+  actualYieldTons    Float?
+  irrigationSchedule String?   // Weekly Canal, Tube-well On Demand, Drip
+  status             String    @default("Growing") // Sown, Growing, Ready_To_Harvest, Harvested, Fallow
+  costIncurred       Float     @default(0.0)
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+model AnimalScore {
+  id              String   @id @default(cuid())
+  animalId        String
+  animal          Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  animalTag       String
+  scoreDate       DateTime @default(now())
+  bcsScore        Float    // 1.00 - 5.00
+  rumpScore       Float    @default(80.0) // 50 - 100
+  udderScore      Float    @default(85.0) // 50 - 100
+  feetLegsScore   Float    @default(82.0) // 50 - 100
+  mobilityScore   Int      @default(1) // 1 (Normal) to 5 (Severely Lame)
+  overallScore    Float    @default(84.0) // Calculated
+  scorerName      String
+  recommendations String?
+  createdAt       DateTime @default(now())
+}
+
+model Notification {
+  id            String   @id @default(cuid())
+  title         String
+  titleUrdu     String?
+  titlePashto   String?
+  message       String
+  messageUrdu   String?
+  messagePashto String?
+  type          String   // Vaccination, Calving, HeatCheck, LowStock, MilkQuality, System
+  severity      String   @default("info") // info, warning, danger, success
+  isRead        Boolean  @default(false)
+  dueDate       DateTime?
+  module        String   // Herd, Milk, Health, Breeding, Feed, Finance, Inventory, Crops
+  linkUrl       String?
+  createdAt     DateTime @default(now())
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  action      String   // CREATE, UPDATE, DELETE, EXPORT, LOGIN, HARVEST, MILK_LOG
+  module      String   // Herd, Milk, Health, Breeding, Feed, Finance, Employees, Inventory, Crops, Scoring, Auth
+  description String
+  userName    String   @default("Saeeddev")
+  userRole    String   @default("Owner / Admin")
+  timestamp   DateTime @default(now())
+}
