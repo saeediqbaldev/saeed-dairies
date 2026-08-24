@@ -370,18 +370,18 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
             </div>
           )}
 
-          {/* V 1.0 Application Version Badge */}
+          {/* V 1.1 Application Version Badge */}
           <div className="flex items-center justify-between px-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
             {!isCollapsed ? (
               <>
                 <span className="font-mono">Saeed Dairies OS</span>
                 <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-400">
-                  V 1.0
+                  V 1.1
                 </span>
               </>
             ) : (
               <span className="mx-auto rounded-md bg-emerald-50 px-1 py-0.5 font-mono text-[9px] font-bold text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-400">
-                V1.0
+                V1.1
               </span>
             )}
           </div>

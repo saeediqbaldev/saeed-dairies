@@ -164,6 +164,7 @@ export function HerdModule() {
 
   const lactatingCount = farmAnimals.filter(a => a.stage === 'Lactating' && a.status === 'Active').length;
   const pregnantCount = farmAnimals.filter(a => a.stage === 'Pregnant' && a.status === 'Active').length;
+  const dryCount = farmAnimals.filter(a => (a.stage === 'Dry' || a.stage === 'Heifer' || a.stage === 'Calf') && a.status === 'Active').length;
   const soldCount = farmAnimals.filter(a => a.status === 'Sold').length;
   const deceasedCount = farmAnimals.filter(a => a.status === 'Deceased').length;
 
