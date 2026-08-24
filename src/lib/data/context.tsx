@@ -89,6 +89,8 @@ interface DataContextType {
   addAnimal: (animal: Omit<Animal, 'id' | 'createdAt'>) => void;
   updateAnimal: (id: string, animal: Partial<Animal>) => void;
   deleteAnimal: (id: string) => void;
+  sellAnimal: (animalId: string, saleData: { saleDate: string; salePrice: number; buyerName: string; notes?: string }) => void;
+  recordAnimalDeath: (animalId: string, deathData: { deathDate: string; causeOfDeath: string; mortalityLossAmount?: number; notes?: string }) => void;
 
   addMilkRecord: (record: Omit<MilkRecord, 'id' | 'createdAt'>) => void;
   updateMilkRecord: (id: string, record: Partial<MilkRecord>) => void;
@@ -286,6 +288,112 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
     logActivity('DELETE', 'Herd', `Removed animal ${target?.tagNumber || id} from herd`);
+  };
+
+  const sellAnimal = (
+    animalId: string,
+    saleData: { saleDate: string; salePrice: number; buyerName: string; notes?: string }
+  ) => {
+    const target = animals.find(a => a.id === animalId);
+    if (!target) return;
+
+    // 1. Update animal record with status Sold
+    setAnimals(prev => {
+      const updated = prev.map(a =>
+        a.id === animalId
+          ? {
+              ...a,
+              status: 'Sold' as AnimalStatus,
+              saleDate: saleData.saleDate,
+              salePrice: Number(saleData.salePrice),
+              buyerName: saleData.buyerName,
+            }
+          : a
+      );
+      saveToStorage('animals', updated);
+      return updated;
+    });
+
+    // 2. Direct Financial Impact: Automatic Income Transaction
+    const newTx: FinancialTransaction = {
+      id: `txn-sale-${Date.now()}`,
+      farmId: target.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
+      type: 'Income',
+      category: 'Livestock Sales',
+      amount: Number(saleData.salePrice),
+      date: saleData.saleDate,
+      description: `Livestock Sale: ${target.tagNumber} (${target.name || target.breed}) sold to ${saleData.buyerName}${saleData.notes ? ` - ${saleData.notes}` : ''}`,
+      paymentMethod: 'Bank Transfer',
+      reference: `SALE-${target.tagNumber}`,
+      createdAt: new Date().toISOString(),
+    };
+
+    setTransactions(prev => {
+      const updated = [newTx, ...prev];
+      saveToStorage('finance', updated);
+      return updated;
+    });
+
+    // 3. Log Activity
+    logActivity(
+      'CREATE',
+      'Herd',
+      `Sold animal ${target.tagNumber} to ${saleData.buyerName} for PKR ${Number(saleData.salePrice).toLocaleString()} (Automated Income logged in Finance)`
+    );
+  };
+
+  const recordAnimalDeath = (
+    animalId: string,
+    deathData: { deathDate: string; causeOfDeath: string; mortalityLossAmount?: number; notes?: string }
+  ) => {
+    const target = animals.find(a => a.id === animalId);
+    if (!target) return;
+
+    const lossAmount = deathData.mortalityLossAmount || target.purchasePrice || 250000;
+
+    // 1. Update animal record with status Deceased
+    setAnimals(prev => {
+      const updated = prev.map(a =>
+        a.id === animalId
+          ? {
+              ...a,
+              status: 'Deceased' as AnimalStatus,
+              deathDate: deathData.deathDate,
+              causeOfDeath: deathData.causeOfDeath,
+              mortalityLossAmount: Number(lossAmount),
+            }
+          : a
+      );
+      saveToStorage('animals', updated);
+      return updated;
+    });
+
+    // 2. Direct Financial Impact: Automatic Expense / Loss Write-off Transaction
+    const newTx: FinancialTransaction = {
+      id: `txn-loss-${Date.now()}`,
+      farmId: target.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
+      type: 'Expense',
+      category: 'Livestock Mortality Loss',
+      amount: Number(lossAmount),
+      date: deathData.deathDate,
+      description: `Asset Write-Off: Mortality of ${target.tagNumber} (${target.name || target.breed}) due to ${deathData.causeOfDeath}${deathData.notes ? ` - ${deathData.notes}` : ''}`,
+      paymentMethod: 'Cash',
+      reference: `LOSS-${target.tagNumber}`,
+      createdAt: new Date().toISOString(),
+    };
+
+    setTransactions(prev => {
+      const updated = [newTx, ...prev];
+      saveToStorage('finance', updated);
+      return updated;
+    });
+
+    // 3. Log Activity
+    logActivity(
+      'CREATE',
+      'Herd',
+      `Recorded mortality for ${target.tagNumber} (Cause: ${deathData.causeOfDeath}). Asset write-off PKR ${Number(lossAmount).toLocaleString()} logged in Finance.`
+    );
   };
 
   // --- Milk Mutators ---
@@ -829,6 +937,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         addAnimal,
         updateAnimal,
         deleteAnimal,
+        sellAnimal,
+        recordAnimalDeath,
 
         addMilkRecord,
         updateMilkRecord,

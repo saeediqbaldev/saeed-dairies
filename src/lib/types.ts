@@ -34,6 +34,12 @@ export interface Animal {
   purchasePrice?: number;
   bcsScore: number;
   dailyAvgMilk: number;
+  saleDate?: string;
+  salePrice?: number;
+  buyerName?: string;
+  deathDate?: string;
+  causeOfDeath?: string;
+  mortalityLossAmount?: number;
   createdAt: string;
 }
 

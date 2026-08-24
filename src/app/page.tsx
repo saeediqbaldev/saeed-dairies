@@ -157,8 +157,8 @@ export default function Home() {
         />
 
         {/* Dynamic Page Workspace wrapped in ErrorBoundary */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-8 max-w-full">
-          <div className="mx-auto max-w-7xl w-full">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 xl:p-8 max-w-full">
+          <div className="mx-auto max-w-[1650px] w-full">
             <ErrorBoundary fallbackTitle={`Error rendering ${activeModule} module`}>
               {renderModuleContent()}
             </ErrorBoundary>
