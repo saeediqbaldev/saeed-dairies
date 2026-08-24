@@ -68,6 +68,8 @@ interface DataContextType {
   activeFarmId: string;
   setActiveFarmId: (id: string) => void;
   addFarm: (farm: Omit<Farm, 'id'>) => void;
+  updateFarm: (id: string, farm: Partial<Farm>) => void;
+  deleteFarm: (id: string) => void;
 
   animals: Animal[];
   milkRecords: MilkRecord[];
@@ -203,6 +205,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
     logActivity('CREATE', 'Multi-Farm', `Added new farm facility: ${newFarm.name}`);
+  };
+
+  const updateFarm = (id: string, farmData: Partial<Farm>) => {
+    setFarms(prev => {
+      const updated = prev.map(f => (f.id === id ? { ...f, ...farmData } : f));
+      saveToStorage('farms', updated);
+      return updated;
+    });
+    logActivity('UPDATE', 'Multi-Farm', `Updated farm facility #${id}`);
+  };
+
+  const deleteFarm = (id: string) => {
+    setFarms(prev => {
+      const updated = prev.filter(f => f.id !== id);
+      saveToStorage('farms', updated);
+      return updated;
+    });
+    if (activeFarmId === id) {
+      setActiveFarmId('all');
+    }
+    logActivity('DELETE', 'Multi-Farm', `Deleted farm facility #${id}`);
   };
 
   const logActivity = (
@@ -786,6 +809,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         activeFarmId,
         setActiveFarmId,
         addFarm,
+        updateFarm,
+        deleteFarm,
 
         animals,
         milkRecords,

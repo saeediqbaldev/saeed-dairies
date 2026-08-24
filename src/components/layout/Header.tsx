@@ -15,6 +15,8 @@ import {
   ChevronDown,
   ShieldAlert,
   SlidersHorizontal,
+  Plus,
+  Clock,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useTheme } from '@/lib/theme/context';
@@ -22,12 +24,14 @@ import { useAuth } from '@/lib/auth/context';
 import { useData } from '@/lib/data/context';
 import { Language } from '@/lib/i18n/types';
 import { Logo } from '../common/Logo';
+import { formatTime12h, formatDateUTC5, getCurrentTimeUTC5, TIMEZONE_UTC5 } from '@/lib/dateUtils';
 
 interface HeaderProps {
   onOpenNotifications: () => void;
   onOpenProfileModal: () => void;
   onOpenAuthModal: () => void;
   onOpenApprovalsModal: () => void;
+  onOpenFarmManagement: () => void;
 }
 
 export function Header({
@@ -35,6 +39,7 @@ export function Header({
   onOpenProfileModal,
   onOpenAuthModal,
   onOpenApprovalsModal,
+  onOpenFarmManagement,
 }: HeaderProps) {
   const { t, language, setLanguage } = useI18n();
   const { mode, setMode, activeColor, toggleSidebar } = useTheme();
@@ -44,6 +49,35 @@ export function Header({
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [farmMenuOpen, setFarmMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  // Live UTC+5 12-hour Clock State
+  const [currentTimeStr, setCurrentTimeStr] = useState<string>('');
+  const [currentDateStr, setCurrentDateStr] = useState<string>('');
+
+  useEffect(() => {
+    const updateTime = () => {
+      const now = new Date();
+      const timePart = now.toLocaleTimeString('en-US', {
+        timeZone: TIMEZONE_UTC5,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true,
+      });
+      const datePart = now.toLocaleDateString('en-US', {
+        timeZone: TIMEZONE_UTC5,
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+      setCurrentTimeStr(timePart);
+      setCurrentDateStr(datePart);
+    };
+
+    updateTime();
+    const interval = setInterval(updateTime, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   const langRef = useRef<HTMLDivElement>(null);
   const farmRef = useRef<HTMLDivElement>(null);
@@ -107,9 +141,10 @@ export function Header({
         </div>
       </div>
 
-      {/* Center: Multi-Farm Switcher */}
-      <div className="hidden md:flex items-center" ref={farmRef}>
-        <div className="relative">
+      {/* Center: Multi-Farm Switcher & Live UTC+5 12-Hour Clock */}
+      <div className="hidden md:flex items-center gap-4">
+        {/* Multi-Farm Dropdown */}
+        <div className="relative" ref={farmRef}>
           <button
             onClick={() => setFarmMenuOpen(!farmMenuOpen)}
             className="flex items-center gap-2 rounded-xl border border-border bg-slate-50/80 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-800 transition shadow-sm"
@@ -122,10 +157,25 @@ export function Header({
           </button>
 
           {farmMenuOpen && (
-            <div className="absolute left-0 mt-2 w-64 rounded-2xl border border-border bg-white p-2 shadow-2xl dark:bg-slate-900 z-50 animate-in fade-in zoom-in-95">
-              <p className="px-2.5 py-1.5 text-[10px] font-bold uppercase text-slate-400 tracking-wider">
-                Select Active Farm
-              </p>
+            <div className="absolute left-0 mt-2 w-72 rounded-2xl border border-border bg-white p-2 shadow-2xl dark:bg-slate-900 z-50 animate-in fade-in zoom-in-95">
+              <div className="flex items-center justify-between px-2.5 py-1.5">
+                <p className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">
+                  Select Active Farm
+                </p>
+                {isAdminOrChief && (
+                  <button
+                    onClick={() => {
+                      setFarmMenuOpen(false);
+                      onOpenFarmManagement();
+                    }}
+                    className="text-[10px] font-bold text-emerald-600 hover:underline dark:text-emerald-400 flex items-center gap-1"
+                  >
+                    <span>Manage</span>
+                    <Plus className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+
               <button
                 onClick={() => {
                   setActiveFarmId('all');
@@ -155,15 +205,39 @@ export function Header({
                   }`}
                 >
                   <div className="text-left truncate pr-2">
-                    <p className="truncate">{f.name}</p>
+                    <p className="truncate font-bold">{f.name}</p>
                     <p className="text-[10px] text-slate-400 font-normal">{f.totalAcres} Acres • {f.location.split(',')[0]}</p>
                   </div>
                   {activeFarmId === f.id && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />}
                 </button>
               ))}
+
+              {isAdminOrChief && (
+                <div className="border-t border-border mt-1 pt-1">
+                  <button
+                    onClick={() => {
+                      setFarmMenuOpen(false);
+                      onOpenFarmManagement();
+                    }}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-50 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 transition"
+                  >
+                    <Building2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Open Farm Manager</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
+
+        {/* Live UTC+5 (12-Hour) Live Time Clock */}
+        {currentTimeStr && (
+          <div className="hidden xl:flex items-center gap-1.5 rounded-xl border border-border bg-slate-50/60 px-3 py-1 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+            <Clock className="h-3.5 w-3.5 text-emerald-600" />
+            <span className="font-mono font-bold text-slate-900 dark:text-white">{currentTimeStr}</span>
+            <span className="text-[10px] text-slate-400 font-semibold">• PKT (UTC+5)</span>
+          </div>
+        )}
       </div>
 
       {/* Right Controls */}
@@ -250,19 +324,27 @@ export function Header({
           )}
         </button>
 
-        {/* User Profile & Account Menu */}
+        {/* User Profile & Account Menu (Avatar Support) */}
         <div className="relative" ref={userRef}>
           {isAuthenticated && currentUser ? (
             <button
               onClick={() => setUserMenuOpen(!userMenuOpen)}
               className="flex items-center gap-2 rounded-xl border border-border bg-slate-50 p-1.5 pr-2.5 text-xs font-medium hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 transition"
             >
-              <div
-                className="flex h-6 w-6 items-center justify-center rounded-lg font-bold text-white text-[11px] shadow-sm"
-                style={{ backgroundColor: activeColor.primary }}
-              >
-                {currentUser.fullName.charAt(0)}
-              </div>
+              {currentUser.avatar ? (
+                <img
+                  src={currentUser.avatar}
+                  alt={currentUser.fullName}
+                  className="h-6 w-6 rounded-lg object-cover border border-emerald-500"
+                />
+              ) : (
+                <div
+                  className="flex h-6 w-6 items-center justify-center rounded-lg font-bold text-white text-[11px] shadow-sm"
+                  style={{ backgroundColor: activeColor.primary }}
+                >
+                  {currentUser.fullName.charAt(0)}
+                </div>
+              )}
               <div className="hidden text-left sm:block">
                 <p className="font-bold text-slate-800 dark:text-slate-100 leading-tight">
                   {currentUser.fullName.split(' ')[0]}
@@ -287,14 +369,30 @@ export function Header({
             <div
               className="absolute right-0 mt-2 w-56 rounded-2xl border border-border bg-white p-2 shadow-2xl dark:bg-slate-900 z-50 animate-in fade-in zoom-in-95"
             >
-              <div className="border-b border-border px-3 py-2">
-                <p className="font-bold text-sm text-slate-900 dark:text-white truncate">
-                  {currentUser.fullName}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">@{currentUser.username}</p>
-                <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                  <Shield className="h-3 w-3" />
-                  <span>{currentUser.role}</span>
+              <div className="border-b border-border px-3 py-2 flex items-center gap-2.5">
+                {currentUser.avatar ? (
+                  <img
+                    src={currentUser.avatar}
+                    alt={currentUser.fullName}
+                    className="h-9 w-9 rounded-xl object-cover border border-emerald-500 shrink-0"
+                  />
+                ) : (
+                  <div
+                    className="flex h-9 w-9 items-center justify-center rounded-xl font-bold text-white text-sm shadow-sm shrink-0"
+                    style={{ backgroundColor: activeColor.primary }}
+                  >
+                    {currentUser.fullName.charAt(0)}
+                  </div>
+                )}
+                <div className="truncate">
+                  <p className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                    {currentUser.fullName}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">@{currentUser.username}</p>
+                  <div className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                    <Shield className="h-3 w-3" />
+                    <span>{currentUser.role}</span>
+                  </div>
                 </div>
               </div>
 
@@ -310,12 +408,25 @@ export function Header({
                   <span>Profile & Settings</span>
                 </button>
 
+                {isAdminOrChief && (
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      onOpenFarmManagement();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 transition"
+                  >
+                    <Building2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Multi-Farm Manager</span>
+                  </button>
+                )}
+
                 <button
                   onClick={() => {
                     setUserMenuOpen(false);
                     onOpenAuthModal();
                   }}
-                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 transition"
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 transition"
                 >
                   <UserIcon className="h-3.5 w-3.5 text-slate-500" />
                   <span>Switch Account</span>

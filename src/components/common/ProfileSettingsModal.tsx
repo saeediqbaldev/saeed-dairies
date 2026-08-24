@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   User,
@@ -13,6 +13,10 @@ import {
   Mail,
   Download,
   Upload,
+  Camera,
+  Trash2,
+  AlertCircle,
+  Building2,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useTheme, THEME_PALETTES } from '@/lib/theme/context';
@@ -24,9 +28,10 @@ import { createFullFarmBackup, downloadBackupFile, parseAndValidateBackup } from
 interface ProfileSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onOpenFarmManagement?: () => void;
 }
 
-export function ProfileSettingsModal({ isOpen, onClose }: ProfileSettingsModalProps) {
+export function ProfileSettingsModal({ isOpen, onClose, onOpenFarmManagement }: ProfileSettingsModalProps) {
   const { t } = useI18n();
   const { activeColor, setColorPalette, mode, setMode } = useTheme();
   const { currentUser, users, updateUserProfile, isAdminOrChief } = useAuth();
@@ -42,7 +47,11 @@ export function ProfileSettingsModal({ isOpen, onClose }: ProfileSettingsModalPr
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [cnic, setCnic] = useState('');
+  const [avatar, setAvatar] = useState<string | undefined>(undefined);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Backup & Restore State
   const [isExporting, setIsExporting] = useState(false);
@@ -57,19 +66,56 @@ export function ProfileSettingsModal({ isOpen, onClose }: ProfileSettingsModalPr
       setEmail(currentUser.email || '');
       setPhone(currentUser.phone || '');
       setCnic(currentUser.cnic || '');
+      setAvatar(currentUser.avatar || undefined);
     }
   }, [currentUser, isOpen]);
 
   if (!isOpen || !currentUser) return null;
 
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setAvatarError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Allowed types: jpeg, jpg, png, webp
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setAvatarError('Please upload a valid image file (.jpg, .jpeg, .png, or .webp).');
+      return;
+    }
+
+    // Max 2MB (2 * 1024 * 1024 bytes)
+    const maxBytes = 2 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setAvatarError(`Image size is ${(file.size / (1024 * 1024)).toFixed(2)} MB. Maximum allowed size is 2.0 MB.`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAvatar(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemovePhoto = () => {
+    setAvatar(undefined);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     updateUserProfile(currentUser.id, {
-      fullName,
-      username,
-      email,
-      phone,
-      cnic,
+      fullName: fullName.trim(),
+      username: username.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      cnic: cnic.trim(),
+      avatar: avatar,
     });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 2500);
@@ -125,18 +171,26 @@ export function ProfileSettingsModal({ isOpen, onClose }: ProfileSettingsModalPr
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border pb-4">
           <div className="flex items-center gap-3">
-            <div
-              className="flex h-10 w-10 items-center justify-center rounded-2xl text-white font-bold text-base shadow-sm"
-              style={{ backgroundColor: activeColor.primary }}
-            >
-              {currentUser.fullName.charAt(0)}
-            </div>
+            {avatar ? (
+              <img
+                src={avatar}
+                alt={currentUser.fullName}
+                className="h-11 w-11 rounded-2xl object-cover border-2 border-emerald-500 shadow-sm"
+              />
+            ) : (
+              <div
+                className="flex h-11 w-11 items-center justify-center rounded-2xl text-white font-bold text-base shadow-sm"
+                style={{ backgroundColor: activeColor.primary }}
+              >
+                {currentUser.fullName.charAt(0)}
+              </div>
+            )}
             <div>
               <h3 className="font-black text-lg text-slate-900 dark:text-white">
-                Profile & System Settings
+                Profile & Account Settings
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Manage your account credentials, theme colors, and data migration
+                Manage profile avatar, credentials, theme colors, and farm data
               </p>
             </div>
           </div>
@@ -160,7 +214,7 @@ export function ProfileSettingsModal({ isOpen, onClose }: ProfileSettingsModalPr
           >
             <span className="flex items-center gap-1.5">
               <User className="h-3.5 w-3.5" />
-              <span>Personal Details</span>
+              <span>Personal Profile</span>
             </span>
           </button>
 
@@ -199,15 +253,81 @@ export function ProfileSettingsModal({ isOpen, onClose }: ProfileSettingsModalPr
           )}
         </div>
 
-        {/* Tab 1: Profile Details */}
+        {/* Tab 1: Profile Details & Photo Upload */}
         {activeTab === 'profile' && (
           <form onSubmit={handleSaveProfile} className="mt-5 space-y-4 text-xs">
             {savedSuccess && (
               <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 font-semibold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>Profile updated successfully!</span>
+                <span>Profile details and photo updated successfully!</span>
               </div>
             )}
+
+            {avatarError && (
+              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{avatarError}</span>
+              </div>
+            )}
+
+            {/* Profile Avatar Upload Section */}
+            <div className="rounded-2xl border border-border bg-slate-50 p-4 dark:bg-slate-800/50">
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-2">
+                Profile Photo (JPG, PNG, WEBP up to 2MB)
+              </label>
+              <div className="flex items-center gap-4">
+                <div className="relative">
+                  {avatar ? (
+                    <img
+                      src={avatar}
+                      alt="Avatar Preview"
+                      className="h-16 w-16 rounded-2xl object-cover border-2 border-emerald-500 shadow-md"
+                    />
+                  ) : (
+                    <div
+                      className="flex h-16 w-16 items-center justify-center rounded-2xl text-white font-bold text-xl shadow-md"
+                      style={{ backgroundColor: activeColor.primary }}
+                    >
+                      {fullName.charAt(0) || 'S'}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5 flex-1">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    accept="image/jpeg,image/jpg,image/png,image/webp"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                    id="profile-avatar-upload"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label
+                      htmlFor="profile-avatar-upload"
+                      className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition shadow-sm"
+                    >
+                      <Camera className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>Upload New Photo</span>
+                    </label>
+
+                    {avatar && (
+                      <button
+                        type="button"
+                        onClick={handleRemovePhoto}
+                        className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Recommended dimensions: 400x400 square. Max file size: 2MB.
+                  </p>
+                </div>
+              </div>
+            </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -298,6 +418,29 @@ export function ProfileSettingsModal({ isOpen, onClose }: ProfileSettingsModalPr
                 className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
               />
             </div>
+
+            {/* Super Admin Quick Multi-Farm Link */}
+            {isAdminOrChief && onOpenFarmManagement && (
+              <div className="rounded-2xl border border-border bg-slate-50/80 p-3 flex items-center justify-between dark:bg-slate-800/40">
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-emerald-600" />
+                  <div>
+                    <p className="font-bold text-slate-800 dark:text-slate-200">Manage Farm Facilities</p>
+                    <p className="text-[11px] text-slate-400">Register new branches, acreage, and farm managers</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenFarmManagement();
+                  }}
+                  className="rounded-xl border border-border bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 transition text-xs shadow-sm"
+                >
+                  Open Farm Manager
+                </button>
+              </div>
+            )}
 
             <div className="flex justify-end gap-2 border-t border-border pt-4">
               <button

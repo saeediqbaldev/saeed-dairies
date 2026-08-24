@@ -7,7 +7,9 @@ import { NotificationDrawer } from '@/components/layout/NotificationDrawer';
 import { AuthModal } from '@/components/common/AuthModal';
 import { ProfileSettingsModal } from '@/components/common/ProfileSettingsModal';
 import { ApprovalRequestsModal } from '@/components/common/ApprovalRequestsModal';
+import { FarmManagementModal } from '@/components/common/FarmManagementModal';
 import { PWAInstallToast } from '@/components/common/PWAInstallToast';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 
 import { DashboardModule } from '@/components/modules/DashboardModule';
 import { HerdModule } from '@/components/modules/HerdModule';
@@ -36,6 +38,7 @@ export default function Home() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isApprovalsModalOpen, setIsApprovalsModalOpen] = useState(false);
+  const [isFarmModalOpen, setIsFarmModalOpen] = useState(false);
 
   // Register PWA service worker on mount
   useEffect(() => {
@@ -150,11 +153,16 @@ export default function Home() {
           onOpenProfileModal={() => setIsProfileModalOpen(true)}
           onOpenAuthModal={() => setIsAuthModalOpen(true)}
           onOpenApprovalsModal={() => setIsApprovalsModalOpen(true)}
+          onOpenFarmManagement={() => setIsFarmModalOpen(true)}
         />
 
-        {/* Dynamic Page Workspace */}
+        {/* Dynamic Page Workspace wrapped in ErrorBoundary */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">{renderModuleContent()}</div>
+          <div className="mx-auto max-w-7xl">
+            <ErrorBoundary fallbackTitle={`Error rendering ${activeModule} module`}>
+              {renderModuleContent()}
+            </ErrorBoundary>
+          </div>
         </main>
       </div>
 
@@ -171,6 +179,7 @@ export default function Home() {
       <ProfileSettingsModal
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
+        onOpenFarmManagement={() => setIsFarmModalOpen(true)}
       />
 
       <AuthModal
@@ -181,6 +190,11 @@ export default function Home() {
       <ApprovalRequestsModal
         isOpen={isApprovalsModalOpen}
         onClose={() => setIsApprovalsModalOpen(false)}
+      />
+
+      <FarmManagementModal
+        isOpen={isFarmModalOpen}
+        onClose={() => setIsFarmModalOpen(false)}
       />
 
       {/* PWA Floating Install Banner at bottom center */}

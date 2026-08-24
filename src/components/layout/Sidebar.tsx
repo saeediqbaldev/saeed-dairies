@@ -305,17 +305,33 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
           })}
         </div>
 
-        {/* Footer Role Badge */}
+        {/* Footer Role Badge with Avatar */}
         {!sidebarCollapsed && (
           <div className="border-t border-border p-3">
-            <div className="rounded-2xl border border-border bg-slate-50 p-3 dark:bg-slate-800/60">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
-                <span className="truncate">{currentUser?.fullName || 'Staff Member'}</span>
-                <span className="flex h-2 w-2 rounded-full bg-emerald-500"></span>
+            <div className="rounded-2xl border border-border bg-slate-50 p-3 dark:bg-slate-800/60 flex items-center gap-2.5">
+              {currentUser?.avatar ? (
+                <img
+                  src={currentUser.avatar}
+                  alt={currentUser.fullName}
+                  className="h-8 w-8 rounded-xl object-cover border border-emerald-500 shrink-0"
+                />
+              ) : (
+                <div
+                  className="flex h-8 w-8 items-center justify-center rounded-xl font-bold text-white text-xs shadow-sm shrink-0"
+                  style={{ backgroundColor: activeColor.primary }}
+                >
+                  {currentUser?.fullName?.charAt(0) || 'S'}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <span className="truncate">{currentUser?.fullName || 'Staff Member'}</span>
+                  <span className="flex h-2 w-2 rounded-full bg-emerald-500 shrink-0"></span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                  {currentUser?.role || 'Staff'}
+                </p>
               </div>
-              <p className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
-                {currentUser?.role || 'Staff'}
-              </p>
             </div>
           </div>
         )}
