@@ -26,6 +26,8 @@ import { useI18n } from '@/lib/i18n/context';
 import { useTheme } from '@/lib/theme/context';
 import { useAuth } from '@/lib/auth/context';
 import { useData } from '@/lib/data/context';
+import { useModalDismiss } from '@/lib/hooks/useModalDismiss';
+import { formatTime12h, formatDateUTC5 } from '@/lib/dateUtils';
 
 interface NotificationDrawerProps {
   isOpen: boolean;
@@ -47,6 +49,8 @@ export function NotificationDrawer({
     markNotificationAsRead,
     markAllNotificationsAsRead,
   } = useData();
+
+  const { modalRef, handleBackdropClick } = useModalDismiss({ isOpen, onClose });
 
   const [activeTab, setActiveTab] = useState<'alerts' | 'activities'>('alerts');
   const [showAllActivities, setShowAllActivities] = useState(false);
@@ -154,9 +158,15 @@ export function NotificationDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/50 backdrop-blur-sm animate-in fade-in">
+    <div
+      onClick={handleBackdropClick}
+      className="fixed inset-0 z-50 overflow-hidden bg-black/50 backdrop-blur-sm animate-in fade-in"
+    >
       <div className="absolute inset-y-0 right-0 flex max-w-full pl-10">
-        <div className="w-screen max-w-md bg-white shadow-2xl dark:bg-slate-900 border-l border-border flex flex-col">
+        <div
+          ref={modalRef}
+          className="w-screen max-w-md bg-white shadow-2xl dark:bg-slate-900 border-l border-border flex flex-col"
+        >
           {/* Top Header */}
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <div className="flex items-center gap-2">
@@ -171,7 +181,7 @@ export function NotificationDrawer({
                   {t.common.notifications}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Saeed Dairies Action Center
+                  Saeed Dairies Action Center (UTC+5)
                 </p>
               </div>
             </div>
@@ -298,7 +308,7 @@ export function NotificationDrawer({
                               <div className="flex items-center gap-1 font-medium">
                                 <Calendar className="h-3 w-3" />
                                 <span>{n.module}</span>
-                                {n.dueDate && <span>• Due: {n.dueDate}</span>}
+                                {n.dueDate && <span>• Due: {formatDateUTC5(n.dueDate)}</span>}
                               </div>
 
                               <button
@@ -316,14 +326,14 @@ export function NotificationDrawer({
                 )}
               </>
             ) : (
-              /* Recent Activities Timeline */
+              /* Recent Activities Timeline in UTC+5 (12-Hour) */
               <>
                 <div className="flex items-center justify-between pb-1">
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                     Recent Farm Activity Log (Live Stream)
                   </span>
-                  <span className="text-[11px] text-slate-400">
-                    Showing {displayedActivities.length} logs
+                  <span className="text-[11px] text-slate-400 font-mono">
+                    PKT / UTC+5 (12h)
                   </span>
                 </div>
 
@@ -353,11 +363,8 @@ export function NotificationDrawer({
                                 </span>
                               )}
                             </span>
-                            <span className="text-slate-400">
-                              {new Date(act.timestamp).toLocaleTimeString([], {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
+                            <span className="font-mono text-slate-400 font-bold">
+                              {formatTime12h(act.timestamp)}
                             </span>
                           </div>
 
@@ -367,7 +374,7 @@ export function NotificationDrawer({
 
                           <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
                             <span>Logged by: {act.userName}</span>
-                            <span>{new Date(act.timestamp).toLocaleDateString()}</span>
+                            <span>{formatDateUTC5(act.timestamp)}</span>
                           </div>
                         </div>
                       </div>

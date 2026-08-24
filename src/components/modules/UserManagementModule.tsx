@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
   UserPlus,
@@ -30,15 +30,27 @@ import { useI18n } from '@/lib/i18n/context';
 import { useTheme } from '@/lib/theme/context';
 import { useAuth } from '@/lib/auth/context';
 import { UserAccount, ModuleAccessPermissions } from '@/lib/types';
+import { useModalDismiss } from '@/lib/hooks/useModalDismiss';
 
 export function UserManagementModule() {
   const { t } = useI18n();
   const { activeColor } = useTheme();
-  const { users, addUser, updateUserPermissions, toggleUserStatus, deleteUser, currentUser } =
+  const { users, addUser, updateUserPermissions, toggleUserStatus, deleteUser, currentUser, isAdminOrChief } =
     useAuth();
 
   const [selectedUser, setSelectedUser] = useState<UserAccount>(users[0]);
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false);
+
+  // Close modals on ESC
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsAddUserModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Form State
   const [formUsername, setFormUsername] = useState('');
@@ -124,56 +136,70 @@ export function UserManagementModule() {
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
     addUser({
-      username: formUsername,
-      fullName: formFullName,
+      username: formUsername.trim(),
+      fullName: formFullName.trim(),
       role: formRole,
       email: formEmail,
       phone: formPhone,
       isActive: true,
       permissions: {
         canAccessHerd: true,
-        canAccessMilk: true,
-        canAccessHealth: false,
-        canAccessBreeding: false,
-        canAccessFeed: false,
-        canAccessFinance: false,
-        canAccessEmployees: false,
+        canAccessMilk: formRole !== 'Accountant',
+        canAccessHealth: formRole.includes('Vet') || formRole.includes('Manager'),
+        canAccessBreeding: formRole.includes('Vet') || formRole.includes('Manager'),
+        canAccessFeed: true,
+        canAccessFinance: formRole === 'Accountant' || formRole.includes('Manager'),
+        canAccessEmployees: formRole.includes('Manager'),
         canAccessInventory: true,
-        canAccessCrops: false,
-        canAccessAnalytics: false,
-        canAccessScoring: false,
+        canAccessCrops: true,
+        canAccessAnalytics: formRole.includes('Manager'),
+        canAccessScoring: true,
       },
     });
 
     setIsAddUserModalOpen(false);
     setFormUsername('');
     setFormFullName('');
+    setFormEmail('');
+    setFormPhone('');
   };
 
+  if (!isAdminOrChief) {
+    return (
+      <div className="rounded-3xl border border-border bg-white p-8 text-center dark:bg-slate-900">
+        <Lock className="mx-auto h-8 w-8 text-rose-500 mb-2" />
+        <h3 className="font-bold text-base text-slate-900 dark:text-white">Admin Restricted Area</h3>
+        <p className="text-xs text-slate-400 mt-1">Only Super Admin and Farm Managers can modify staff permissions.</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6 pb-12">
-      {/* Header */}
+    <div className="space-y-5 pb-12">
+      {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <div
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm"
-            style={{ backgroundColor: activeColor.primary }}
-          >
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              {t.userManagement.title}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {t.userManagement.subtitle}
-            </p>
+        <div>
+          <div className="flex items-center gap-2.5">
+            <div
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm"
+              style={{ backgroundColor: activeColor.primary }}
+            >
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                {t.userManagement.title}
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Staff member registration and granular module access control
+              </p>
+            </div>
           </div>
         </div>
 
         <button
           onClick={() => setIsAddUserModalOpen(true)}
-          className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-md transition hover:opacity-95 self-start sm:self-auto"
+          className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-md transition hover:opacity-95"
           style={{ backgroundColor: activeColor.primary }}
         >
           <UserPlus className="h-4 w-4" />
@@ -181,79 +207,58 @@ export function UserManagementModule() {
         </button>
       </div>
 
-      {/* Super Admin Notice Banner */}
-      <div className="rounded-3xl border border-emerald-500/30 bg-emerald-50/70 p-4 dark:bg-emerald-950/30">
-        <div className="flex items-center gap-3">
-          <Shield className="h-5 w-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-          <p className="text-xs text-emerald-900 dark:text-emerald-200">
-            <span className="font-bold">Super Admin Security Note: </span>
-            {t.userManagement.superAdminNote}
-          </p>
-        </div>
-      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Left Column: Staff Directory */}
+        <div className="rounded-3xl border border-border bg-white p-4 shadow-sm dark:bg-slate-900">
+          <div className="border-b border-border pb-3">
+            <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+              Staff Accounts ({users.length})
+            </h3>
+            <p className="text-xs text-slate-400">Select employee to manage permissions</p>
+          </div>
 
-      {/* Main Grid: User List on Left & Module Access Toggles on Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Users Directory */}
-        <div className="space-y-3">
-          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-            Registered Farm Logins ({users.length})
-          </h3>
-
-          <div className="space-y-2">
+          <div className="mt-3 space-y-1.5 max-h-[520px] overflow-y-auto pr-1">
             {users.map(u => {
               const isSelected = selectedUser?.id === u.id;
-              const isSuper = u.username === 'Saeeddev';
-
               return (
                 <div
                   key={u.id}
                   onClick={() => setSelectedUser(u)}
-                  className={`group cursor-pointer rounded-2xl border p-3.5 transition ${
+                  className={`flex items-center justify-between rounded-2xl border p-3 cursor-pointer transition ${
                     isSelected
-                      ? 'border-emerald-500 bg-white shadow-md ring-2 ring-emerald-500/20 dark:bg-slate-900'
-                      : 'border-border bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/60'
+                      ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 shadow-sm'
+                      : 'border-border bg-slate-50/70 hover:bg-slate-100 dark:bg-slate-800/40 dark:hover:bg-slate-800'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className="flex h-9 w-9 items-center justify-center rounded-xl font-bold text-white text-xs"
-                        style={{ backgroundColor: isSuper ? activeColor.primary : '#64748B' }}
-                      >
-                        {u.fullName.charAt(0)}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
-                            {u.fullName}
-                          </h4>
-                          {isSuper && (
-                            <span className="rounded bg-emerald-100 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                              SUPER ADMIN
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-400 font-mono">@{u.username}</p>
-                      </div>
-                    </div>
-
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        u.isActive
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-slate-200 text-slate-600'
-                      }`}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-black text-white text-xs shadow-sm"
+                      style={{ backgroundColor: isSelected ? activeColor.primary : '#64748b' }}
                     >
-                      {u.isActive ? 'Active' : 'Disabled'}
-                    </span>
+                      {u.fullName.charAt(0)}
+                    </div>
+                    <div className="truncate">
+                      <p className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                        {u.fullName}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                        @{u.username} • {u.role}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between border-t border-border pt-2 text-[11px] text-slate-500">
-                    <span>{u.role}</span>
-                    <span>
-                      {Object.values(u.permissions).filter(Boolean).length} / 11 Modules Enabled
-                    </span>
+                  <div className="flex items-center gap-1 shrink-0 ml-2" onClick={e => e.stopPropagation()}>
+                    <button
+                      onClick={() => toggleUserStatus(u.id)}
+                      title={u.isActive ? 'Active' : 'Disabled'}
+                      className="rounded-lg p-1 text-slate-400 hover:text-slate-700"
+                    >
+                      {u.isActive ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      ) : (
+                        <XCircle className="h-4 w-4 text-slate-400" />
+                      )}
+                    </button>
                   </div>
                 </div>
               );
@@ -261,94 +266,107 @@ export function UserManagementModule() {
           </div>
         </div>
 
-        {/* Right Column: 11 Module Access Toggles for Selected User */}
+        {/* Right Column: Granular Module Access Toggles */}
         <div className="lg:col-span-2 rounded-3xl border border-border bg-white p-6 shadow-sm dark:bg-slate-900">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border gap-3">
+          {selectedUser ? (
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Access Permissions for: <span className="text-emerald-600">{selectedUser?.fullName}</span>
-                </h3>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                @{selectedUser?.username} • {selectedUser?.role}
-              </p>
-            </div>
-
-            {selectedUser?.username !== 'Saeeddev' && (
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleGrantAll}
-                  className="rounded-xl border border-border bg-slate-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:bg-slate-800 dark:text-emerald-400 transition"
-                >
-                  {t.userManagement.grantAll}
-                </button>
-                <button
-                  onClick={handleRevokeAll}
-                  className="rounded-xl border border-border bg-slate-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:bg-slate-800 dark:text-rose-400 transition"
-                >
-                  {t.userManagement.revokeAll}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* 11 Granular Module Switches */}
-          <div className="mt-5 divide-y divide-border">
-            {moduleDefinitions.map(mod => {
-              const Icon = mod.icon;
-              const hasPerm =
-                selectedUser?.username === 'Saeeddev'
-                  ? true
-                  : !!selectedUser?.permissions[mod.key];
-
-              return (
-                <div
-                  key={mod.key}
-                  className="flex items-center justify-between py-3.5 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 px-2 rounded-xl transition"
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-xl transition ${
-                        hasPerm
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-slate-100 text-slate-400 dark:bg-slate-800'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
-                        {mod.name}
-                      </h4>
-                      <p className="text-[11px] text-slate-400">{mod.desc}</p>
-                    </div>
-                  </div>
-
-                  {/* Toggle Switch */}
-                  <button
-                    disabled={selectedUser?.username === 'Saeeddev'}
-                    onClick={() => handleToggleModule(mod.key)}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      hasPerm ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'
-                    } ${selectedUser?.username === 'Saeeddev' ? 'opacity-80 cursor-not-allowed' : ''}`}
+              {/* Selected User Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border gap-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className="flex h-10 w-10 items-center justify-center rounded-2xl text-white font-bold shadow-md"
+                    style={{ backgroundColor: activeColor.primary }}
                   >
-                    <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                        hasPerm ? 'translate-x-5' : 'translate-x-0'
-                      }`}
-                    />
+                    {selectedUser.fullName.charAt(0)}
+                  </div>
+                  <div>
+                    <h3 className="font-black text-base text-slate-900 dark:text-white">
+                      {selectedUser.fullName}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      @{selectedUser.username} • {selectedUser.role} • {selectedUser.phone || 'No phone'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleGrantAll}
+                    className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300 transition"
+                  >
+                    Grant All
+                  </button>
+                  <button
+                    onClick={handleRevokeAll}
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300 transition"
+                  >
+                    Revoke All
                   </button>
                 </div>
-              );
-            })}
-          </div>
+              </div>
+
+              {/* Toggles Grid */}
+              <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {moduleDefinitions.map(mod => {
+                  const hasPerm = selectedUser.username === 'Saeeddev' || !!selectedUser.permissions[mod.key];
+                  const ModIcon = mod.icon;
+
+                  return (
+                    <div
+                      key={mod.key}
+                      onClick={() => handleToggleModule(mod.key)}
+                      className={`flex items-center justify-between rounded-2xl border p-3.5 cursor-pointer transition ${
+                        hasPerm
+                          ? 'border-emerald-500/50 bg-emerald-50/40 dark:bg-emerald-950/20'
+                          : 'border-border bg-slate-50/50 opacity-60 dark:bg-slate-800/40'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0 pr-2">
+                        <div
+                          className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-white ${
+                            hasPerm ? 'bg-emerald-600' : 'bg-slate-400'
+                          }`}
+                        >
+                          <ModIcon className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <p className="font-bold text-xs text-slate-900 dark:text-white">
+                            {mod.name}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                            {mod.desc}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0">
+                        {hasPerm ? (
+                          <ToggleRight className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <ToggleLeft className="h-6 w-6 text-slate-400" />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="py-12 text-center text-xs text-slate-400">
+              Select an employee from the directory to configure module permissions.
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Add User Modal */}
+      {/* ADD USER MODAL (ESC & Outside Click dismiss) */}
       {isAddUserModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in">
+        <div
+          onClick={e => {
+            if (e.target === e.currentTarget) setIsAddUserModalOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in"
+        >
           <div className="w-full max-w-md rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">
@@ -362,9 +380,9 @@ export function UserManagementModule() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateUser} className="mt-5 space-y-4">
+            <form onSubmit={handleCreateUser} className="mt-4 space-y-3.5 text-xs">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Full Name *
                 </label>
                 <input
@@ -372,14 +390,14 @@ export function UserManagementModule() {
                   required
                   value={formFullName}
                   onChange={e => setFormFullName(e.target.value)}
-                  placeholder="e.g. Rashid Ahmad"
+                  placeholder="e.g. Dr. Rashid Khan"
                   className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800 text-slate-800 dark:text-slate-200"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Username *
                   </label>
                   <input
@@ -392,7 +410,7 @@ export function UserManagementModule() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Role / Title
                   </label>
                   <select
@@ -412,7 +430,7 @@ export function UserManagementModule() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Contact Phone
                   </label>
                   <input
@@ -424,7 +442,7 @@ export function UserManagementModule() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Email Address
                   </label>
                   <input

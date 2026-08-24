@@ -18,6 +18,7 @@ import { useAuth } from '@/lib/auth/context';
 import { useData } from '@/lib/data/context';
 import { useModalDismiss } from '@/lib/hooks/useModalDismiss';
 import { PendingUpdateApproval } from '@/lib/types';
+import { formatTime12h, formatDateUTC5, formatDateTimeUTC5 } from '@/lib/dateUtils';
 
 interface ApprovalRequestsModalProps {
   isOpen: boolean;
@@ -76,7 +77,7 @@ export function ApprovalRequestsModal({ isOpen, onClose }: ApprovalRequestsModal
                 Record Update Approvals
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Staff record modification requests requiring leadership sign-off
+                Staff record modification requests requiring leadership sign-off (PKT / UTC+5)
               </p>
             </div>
           </div>
@@ -112,7 +113,7 @@ export function ApprovalRequestsModal({ isOpen, onClose }: ApprovalRequestsModal
                       </h4>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Requested by <span className="font-semibold text-slate-700 dark:text-slate-300">{req.requestedByUserName}</span> ({req.requestedByUserRole}) • {new Date(req.requestedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      Requested by <span className="font-semibold text-slate-700 dark:text-slate-300">{req.requestedByUserName}</span> ({req.requestedByUserRole}) • <span className="font-mono text-emerald-600 font-semibold">{formatDateTimeUTC5(req.requestedAt)}</span>
                     </p>
 
                     {/* Proposed changes preview */}
