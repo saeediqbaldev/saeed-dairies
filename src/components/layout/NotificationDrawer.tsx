@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   X,
   Bell,
@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useTheme } from '@/lib/theme/context';
+import { useAuth } from '@/lib/auth/context';
 import { useData } from '@/lib/data/context';
 
 interface NotificationDrawerProps {
@@ -39,6 +40,7 @@ export function NotificationDrawer({
 }: NotificationDrawerProps) {
   const { t, language } = useI18n();
   const { activeColor } = useTheme();
+  const { hasAccess } = useAuth();
   const {
     notifications,
     activities,
@@ -49,13 +51,59 @@ export function NotificationDrawer({
   const [activeTab, setActiveTab] = useState<'alerts' | 'activities'>('alerts');
   const [showAllActivities, setShowAllActivities] = useState(false);
 
+  // Permission flags
+  const canSeeHerd = hasAccess('canAccessHerd');
+  const canSeeMilk = hasAccess('canAccessMilk');
+  const canSeeHealth = hasAccess('canAccessHealth');
+  const canSeeBreeding = hasAccess('canAccessBreeding');
+  const canSeeFeed = hasAccess('canAccessFeed');
+  const canSeeFinance = hasAccess('canAccessFinance');
+  const canSeeEmployees = hasAccess('canAccessEmployees');
+  const canSeeInventory = hasAccess('canAccessInventory');
+  const canSeeCrops = hasAccess('canAccessCrops');
+  const canSeeAnalytics = hasAccess('canAccessAnalytics');
+  const canSeeScoring = hasAccess('canAccessScoring');
+
+  // Filter notifications by active role permissions
+  const filteredNotifications = useMemo(() => {
+    return notifications.filter(n => {
+      const mod = n.module?.toLowerCase() || '';
+      if (mod.includes('finance') && !canSeeFinance) return false;
+      if (mod.includes('health') && !canSeeHealth) return false;
+      if (mod.includes('breeding') && !canSeeBreeding) return false;
+      if (mod.includes('milk') && !canSeeMilk) return false;
+      if (mod.includes('herd') && !canSeeHerd) return false;
+      if (mod.includes('inventory') && !canSeeInventory) return false;
+      if (mod.includes('feed') && !canSeeFeed) return false;
+      if (mod.includes('crop') && !canSeeCrops) return false;
+      if (mod.includes('scoring') && !canSeeScoring) return false;
+      return true;
+    });
+  }, [notifications, canSeeFinance, canSeeHealth, canSeeBreeding, canSeeMilk, canSeeHerd, canSeeInventory, canSeeFeed, canSeeCrops, canSeeScoring]);
+
+  // Filter activities by active role permissions
+  const filteredActivities = useMemo(() => {
+    return activities.filter(act => {
+      const type = (act.entityType || act.module || '').toLowerCase();
+      if (type.includes('finance') && !canSeeFinance) return false;
+      if (type.includes('health') && !canSeeHealth) return false;
+      if (type.includes('breeding') && !canSeeBreeding) return false;
+      if (type.includes('milk') && !canSeeMilk) return false;
+      if (type.includes('herd') && !canSeeHerd) return false;
+      if (type.includes('inventory') && !canSeeInventory) return false;
+      if (type.includes('feed') && !canSeeFeed) return false;
+      if (type.includes('crop') && !canSeeCrops) return false;
+      return true;
+    });
+  }, [activities, canSeeFinance, canSeeHealth, canSeeBreeding, canSeeMilk, canSeeHerd, canSeeInventory, canSeeFeed, canSeeCrops]);
+
   if (!isOpen) return null;
 
-  const unreadCount = notifications.filter(n => !n.isRead).length;
-  const displayedActivities = showAllActivities ? activities : activities.slice(0, 10);
+  const unreadCount = filteredNotifications.filter(n => !n.isRead).length;
+  const displayedActivities = showAllActivities ? filteredActivities : filteredActivities.slice(0, 10);
 
   const getModuleIcon = (module: string) => {
-    switch (module.toLowerCase()) {
+    switch (module?.toLowerCase()) {
       case 'herd':
         return Layers;
       case 'milk':
@@ -106,7 +154,7 @@ export function NotificationDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-sm animate-in fade-in">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-black/50 backdrop-blur-sm animate-in fade-in">
       <div className="absolute inset-y-0 right-0 flex max-w-full pl-10">
         <div className="w-screen max-w-md bg-white shadow-2xl dark:bg-slate-900 border-l border-border flex flex-col">
           {/* Top Header */}
@@ -174,7 +222,7 @@ export function NotificationDrawer({
                 <Clock className="h-3.5 w-3.5" />
                 <span>{t.common.recentActivities}</span>
                 <span className="ml-1 rounded-full bg-slate-200 px-1.5 py-0.2 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                  {activities.length}
+                  {filteredActivities.length}
                 </span>
               </span>
               {activeTab === 'activities' && (
@@ -204,13 +252,13 @@ export function NotificationDrawer({
                   )}
                 </div>
 
-                {notifications.length === 0 ? (
+                {filteredNotifications.length === 0 ? (
                   <div className="py-12 text-center text-sm text-slate-400">
                     <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-500 mb-2" />
                     No active notifications or alerts.
                   </div>
                 ) : (
-                  notifications.map(n => {
+                  filteredNotifications.map(n => {
                     const SevIcon = getSeverityIcon(n.severity);
                     const titleText =
                       language === 'ur' && n.titleUrdu
@@ -268,7 +316,7 @@ export function NotificationDrawer({
                 )}
               </>
             ) : (
-              /* Recent 10 Activities and Scrollable Timeline */
+              /* Recent Activities Timeline */
               <>
                 <div className="flex items-center justify-between pb-1">
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -281,7 +329,7 @@ export function NotificationDrawer({
 
                 <div className="relative pl-4 space-y-4 before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-800">
                   {displayedActivities.map((act, index) => {
-                    const ModIcon = getModuleIcon(act.module);
+                    const ModIcon = getModuleIcon(act.module || act.entityType);
                     return (
                       <div key={act.id} className="relative group">
                         {/* Timeline Node */}
@@ -298,10 +346,12 @@ export function NotificationDrawer({
                           <div className="flex items-center justify-between text-[10px]">
                             <span className="flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
                               <ModIcon className="h-3 w-3" style={{ color: activeColor.primary }} />
-                              <span>{act.module}</span>
-                              <span className="rounded bg-slate-200 px-1 py-0.2 text-[9px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                                {act.action}
-                              </span>
+                              <span>{act.module || act.entityType}</span>
+                              {act.action && (
+                                <span className="rounded bg-slate-200 px-1 py-0.2 text-[9px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                                  {act.action}
+                                </span>
+                              )}
                             </span>
                             <span className="text-slate-400">
                               {new Date(act.timestamp).toLocaleTimeString([], {
@@ -325,12 +375,12 @@ export function NotificationDrawer({
                   })}
                 </div>
 
-                {!showAllActivities && activities.length > 10 && (
+                {!showAllActivities && filteredActivities.length > 10 && (
                   <button
                     onClick={() => setShowAllActivities(true)}
                     className="w-full py-2.5 rounded-xl border border-border bg-slate-50 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition flex items-center justify-center gap-1.5"
                   >
-                    <span>{t.common.viewAll} ({activities.length} records)</span>
+                    <span>{t.common.viewAll} ({filteredActivities.length} records)</span>
                     <ChevronRight className="h-3.5 w-3.5" />
                   </button>
                 )}

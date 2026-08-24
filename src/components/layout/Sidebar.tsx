@@ -65,87 +65,148 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
   ).length;
   const lowStockCount = inventory.filter(i => i.status === 'Low_Stock').length;
 
+  const canSeeHerd = hasAccess('canAccessHerd');
+  const canSeeMilk = hasAccess('canAccessMilk');
+  const canSeeHealth = hasAccess('canAccessHealth');
+  const canSeeBreeding = hasAccess('canAccessBreeding');
+  const canSeeFeed = hasAccess('canAccessFeed');
+  const canSeeFinance = hasAccess('canAccessFinance');
+  const canSeeEmployees = hasAccess('canAccessEmployees');
+  const canSeeInventory = hasAccess('canAccessInventory');
+  const canSeeCrops = hasAccess('canAccessCrops');
+  const canSeeAnalytics = hasAccess('canAccessAnalytics');
+  const canSeeScoring = hasAccess('canAccessScoring');
+  const isSuperAdmin = currentUser?.username === 'Saeeddev' || currentUser?.role === 'Farm Manager';
+
   const navItems: NavItem[] = [
     {
       id: 'dashboard',
       label: t.common.dashboard,
       icon: LayoutDashboard,
     },
-    {
-      id: 'herd',
-      label: t.modules.herd,
-      icon: Layers,
-      permissionKey: 'canAccessHerd',
-      badge: animals.length,
-    },
-    {
-      id: 'milk',
-      label: t.modules.milk,
-      icon: Droplets,
-      permissionKey: 'canAccessMilk',
-    },
-    {
-      id: 'health',
-      label: t.modules.health,
-      icon: HeartPulse,
-      permissionKey: 'canAccessHealth',
-      badge: activeWithdrawalCount > 0 ? `${activeWithdrawalCount} Alert` : undefined,
-    },
-    {
-      id: 'breeding',
-      label: t.modules.breeding,
-      icon: Dna,
-      permissionKey: 'canAccessBreeding',
-    },
-    {
-      id: 'feed',
-      label: t.modules.feed,
-      icon: UtensilsCrossed,
-      permissionKey: 'canAccessFeed',
-    },
-    {
-      id: 'finance',
-      label: t.modules.finance,
-      icon: CircleDollarSign,
-      permissionKey: 'canAccessFinance',
-    },
-    {
-      id: 'employees',
-      label: t.modules.employees,
-      icon: Users,
-      permissionKey: 'canAccessEmployees',
-    },
-    {
-      id: 'inventory',
-      label: t.modules.inventory,
-      icon: Package,
-      permissionKey: 'canAccessInventory',
-      badge: lowStockCount > 0 ? `${lowStockCount} Low` : undefined,
-    },
-    {
-      id: 'crops',
-      label: t.modules.crops,
-      icon: Sprout,
-      permissionKey: 'canAccessCrops',
-    },
-    {
-      id: 'analytics',
-      label: t.modules.analytics,
-      icon: BarChart3,
-      permissionKey: 'canAccessAnalytics',
-    },
-    {
-      id: 'scoring',
-      label: t.modules.scoring,
-      icon: Award,
-      permissionKey: 'canAccessScoring',
-    },
-    {
-      id: 'userManagement',
-      label: t.modules.userManagement,
-      icon: ShieldCheck,
-      badge: 'Admin',
-    },
+    ...(canSeeHerd
+      ? [
+          {
+            id: 'herd' as ActiveModuleId,
+            label: t.modules.herd,
+            icon: Layers,
+            permissionKey: 'canAccessHerd' as keyof ModuleAccessPermissions,
+            badge: animals.length,
+          },
+        ]
+      : []),
+    ...(canSeeMilk
+      ? [
+          {
+            id: 'milk' as ActiveModuleId,
+            label: t.modules.milk,
+            icon: Droplets,
+            permissionKey: 'canAccessMilk' as keyof ModuleAccessPermissions,
+          },
+        ]
+      : []),
+    ...(canSeeHealth
+      ? [
+          {
+            id: 'health' as ActiveModuleId,
+            label: t.modules.health,
+            icon: HeartPulse,
+            permissionKey: 'canAccessHealth' as keyof ModuleAccessPermissions,
+            badge: activeWithdrawalCount > 0 ? `${activeWithdrawalCount} Alert` : undefined,
+          },
+        ]
+      : []),
+    ...(canSeeBreeding
+      ? [
+          {
+            id: 'breeding' as ActiveModuleId,
+            label: t.modules.breeding,
+            icon: Dna,
+            permissionKey: 'canAccessBreeding' as keyof ModuleAccessPermissions,
+          },
+        ]
+      : []),
+    ...(canSeeFeed
+      ? [
+          {
+            id: 'feed' as ActiveModuleId,
+            label: t.modules.feed,
+            icon: UtensilsCrossed,
+            permissionKey: 'canAccessFeed' as keyof ModuleAccessPermissions,
+          },
+        ]
+      : []),
+    ...(canSeeFinance
+      ? [
+          {
+            id: 'finance' as ActiveModuleId,
+            label: t.modules.finance,
+            icon: CircleDollarSign,
+            permissionKey: 'canAccessFinance' as keyof ModuleAccessPermissions,
+          },
+        ]
+      : []),
+    ...(canSeeEmployees
+      ? [
+          {
+            id: 'employees' as ActiveModuleId,
+            label: t.modules.employees,
+            icon: Users,
+            permissionKey: 'canAccessEmployees' as keyof ModuleAccessPermissions,
+          },
+        ]
+      : []),
+    ...(canSeeInventory
+      ? [
+          {
+            id: 'inventory' as ActiveModuleId,
+            label: t.modules.inventory,
+            icon: Package,
+            permissionKey: 'canAccessInventory' as keyof ModuleAccessPermissions,
+            badge: lowStockCount > 0 ? `${lowStockCount} Low` : undefined,
+          },
+        ]
+      : []),
+    ...(canSeeCrops
+      ? [
+          {
+            id: 'crops' as ActiveModuleId,
+            label: t.modules.crops,
+            icon: Sprout,
+            permissionKey: 'canAccessCrops' as keyof ModuleAccessPermissions,
+          },
+        ]
+      : []),
+    ...(canSeeAnalytics
+      ? [
+          {
+            id: 'analytics' as ActiveModuleId,
+            label: t.modules.analytics,
+            icon: BarChart3,
+            permissionKey: 'canAccessAnalytics' as keyof ModuleAccessPermissions,
+          },
+        ]
+      : []),
+    ...(canSeeScoring
+      ? [
+          {
+            id: 'scoring' as ActiveModuleId,
+            label: t.modules.scoring,
+            icon: Award,
+            permissionKey: 'canAccessScoring' as keyof ModuleAccessPermissions,
+          },
+        ]
+      : []),
+    ...(isSuperAdmin
+      ? [
+          {
+            id: 'userManagement' as ActiveModuleId,
+            label: t.modules.userManagement,
+            icon: ShieldCheck,
+            badge: 'Admin',
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -198,37 +259,21 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
           </button>
         </div>
 
-        {/* Navigation Links */}
+        {/* Navigation Links (Strictly Privacy-Filtered by Active Role) */}
         <div className="flex-1 overflow-y-auto p-3 space-y-1">
           {navItems.map(item => {
-            const isAllowed = !item.permissionKey || hasAccess(item.permissionKey);
-            const isSuperAdmin = currentUser?.username === 'Saeeddev';
-            const isUserMgmt = item.id === 'userManagement';
-
-            // Only super admin or managers can see user management
-            if (isUserMgmt && !isSuperAdmin && currentUser?.role !== 'Farm Manager') {
-              return null;
-            }
-
             const isActive = activeModule === item.id;
             const Icon = item.icon;
 
             return (
               <button
                 key={item.id}
-                disabled={!isAllowed}
-                onClick={() => {
-                  if (isAllowed) {
-                    setActiveModule(item.id);
-                  }
-                }}
+                onClick={() => setActiveModule(item.id)}
                 title={item.label}
                 className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all ${
                   isActive
                     ? 'text-white shadow-md'
-                    : isAllowed
-                    ? 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
-                    : 'cursor-not-allowed opacity-40 text-slate-400'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
                 }`}
                 style={{
                   backgroundColor: isActive ? activeColor.primary : undefined,
@@ -246,24 +291,21 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
                 {!sidebarCollapsed && (
                   <div className="flex flex-1 items-center justify-between overflow-hidden">
                     <span className="truncate">{item.label}</span>
-                    <div className="flex items-center gap-1">
-                      {!isAllowed && <Lock className="h-3 w-3 text-slate-400" />}
-                      {item.badge && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            isActive
-                              ? 'bg-white/20 text-white'
-                              : typeof item.badge === 'string' && item.badge.includes('Alert')
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                              : typeof item.badge === 'string' && item.badge.includes('Low')
-                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                          }`}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
-                    </div>
+                    {item.badge && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : typeof item.badge === 'string' && item.badge.includes('Alert')
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                            : typeof item.badge === 'string' && item.badge.includes('Low')
+                            ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
                   </div>
                 )}
               </button>
@@ -271,26 +313,17 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
           })}
         </div>
 
-        {/* Footer Quick Status */}
+        {/* Footer Role Badge */}
         {!sidebarCollapsed && (
           <div className="border-t border-border p-3">
-            <div className="rounded-xl border border-emerald-500/20 bg-emerald-50/50 p-3 dark:bg-emerald-950/20">
-              <div className="flex items-center justify-between text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                <span>Saeed Herd Online</span>
-                <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <div className="rounded-xl border border-border bg-slate-50 p-3 dark:bg-slate-800/60">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <span className="truncate">{currentUser?.fullName || 'Staff Member'}</span>
+                <span className="flex h-2 w-2 rounded-full bg-emerald-500"></span>
               </div>
-              <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-slate-400">
-                <div>
-                  <span className="block text-slate-400 text-[10px]">Total Animals</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    {animals.length} Head
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-slate-400 text-[10px]">Today's Yield</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">120+ Liters</span>
-                </div>
-              </div>
+              <p className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                {currentUser?.role || 'Farm Staff'}
+              </p>
             </div>
           </div>
         )}

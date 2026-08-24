@@ -16,8 +16,8 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const { activeColor } = useTheme();
   const { login, users, currentUser } = useAuth();
 
-  const [username, setUsername] = useState('Saeeddev');
-  const [password, setPassword] = useState('Saeed@@2026');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
@@ -39,14 +39,13 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   };
 
   const handleQuickSwitch = (uName: string) => {
-    setUsername(uName);
-    setPassword(uName === 'Saeeddev' ? 'Saeed@@2026' : 'demo123');
-    login(uName, uName === 'Saeeddev' ? 'Saeed@@2026' : 'demo123');
+    const defaultPass = uName === 'Saeeddev' ? 'Saeed@@2026' : 'demo123';
+    login(uName, defaultPass);
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-in fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in">
       <div className="w-full max-w-md rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-border pb-4">
@@ -62,7 +61,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 Saeed Dairies Security Login
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Sign in to manage farm records and access modules
+                Sign in with authorized staff credentials
               </p>
             </div>
           </div>
@@ -100,7 +99,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 type="text"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
-                placeholder="e.g. Saeeddev"
+                placeholder="Enter username"
                 required
                 className="w-full rounded-xl border border-border bg-slate-50 py-2 pl-9 pr-3 text-xs dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
@@ -124,14 +123,6 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-emerald-500/20 bg-emerald-50/50 p-2.5 text-[11px] text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">
-            <p className="font-semibold">Default Super Admin Credentials:</p>
-            <p className="font-mono mt-0.5">
-              User: <span className="font-bold">Saeeddev</span> | Pass:{' '}
-              <span className="font-bold">Saeed@@2026</span>
-            </p>
-          </div>
-
           <button
             type="submit"
             className="w-full rounded-xl py-2.5 text-xs font-bold text-white shadow-md transition hover:opacity-95"
@@ -141,10 +132,10 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
           </button>
         </form>
 
-        {/* Quick Demo Switcher */}
+        {/* Quick Account Switcher (Simulation for testing RBAC) */}
         <div className="mt-5 border-t border-border pt-4">
           <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-            Quick Switch Active Account (Role Simulation)
+            Switch Staff Profile (Role Simulation)
           </label>
           <div className="grid grid-cols-2 gap-2">
             {users.map(u => {
@@ -163,7 +154,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     {u.fullName.charAt(0)}
                   </div>
                   <div className="truncate">
-                    <p className="truncate font-semibold leading-tight">{u.username}</p>
+                    <p className="truncate font-semibold leading-tight">{u.fullName.split(' ')[0]}</p>
                     <p className="truncate text-[10px] opacity-75">{u.role.split(' ')[0]}</p>
                   </div>
                 </button>

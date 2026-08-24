@@ -14,10 +14,17 @@ import {
   DollarSign,
   ChevronLeft,
   ChevronRight,
+  BarChart2,
+  LineChart as LineChartIcon,
+  AreaChart as AreaChartIcon,
 } from 'lucide-react';
 import {
   BarChart,
   Bar,
+  AreaChart,
+  Area,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -39,6 +46,8 @@ import { DateRangePicker } from '../common/DateRangePicker';
 import { ExportButtons } from '../common/ExportButtons';
 import { ExportColumn, exportToPDF } from '@/lib/export';
 
+type ChartType = 'bar' | 'area' | 'line';
+
 export function AnalyticsModule() {
   const { t } = useI18n();
   const { activeColor } = useTheme();
@@ -47,6 +56,10 @@ export function AnalyticsModule() {
   // List view by default
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>({ preset: 'month' });
+
+  // Multi-type chart state
+  const [breedChartType, setBreedChartType] = useState<ChartType>('bar');
+  const [radarChartType, setRadarChartType] = useState<'radar' | 'bar' | 'area'>('radar');
 
   // Analytical datasets
   const breedPerformanceData = [
@@ -58,12 +71,12 @@ export function AnalyticsModule() {
   ];
 
   const radarEfficiencyData = [
-    { metric: 'Milk Yield', A: 90, fullMark: 100 },
-    { metric: 'Butterfat Quality', A: 95, fullMark: 100 },
-    { metric: 'Conception Rate', A: 88, fullMark: 100 },
-    { metric: 'Feed Efficiency', A: 92, fullMark: 100 },
-    { metric: 'Herd Health BCS', A: 85, fullMark: 100 },
-    { metric: 'Cost Optimization', A: 89, fullMark: 100 },
+    { metric: 'Milk Yield', score: 90, fullMark: 100 },
+    { metric: 'Butterfat Quality', score: 95, fullMark: 100 },
+    { metric: 'Conception Rate', score: 88, fullMark: 100 },
+    { metric: 'Feed Efficiency', score: 92, fullMark: 100 },
+    { metric: 'Herd Health BCS', score: 85, fullMark: 100 },
+    { metric: 'Cost Optimization', score: 89, fullMark: 100 },
   ];
 
   const exportColumns: ExportColumn[] = [
@@ -184,74 +197,230 @@ export function AnalyticsModule() {
           </div>
         </div>
       ) : (
-        /* Visual Charts View */
+        /* Visual Multi-Type Charts View */
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Breed Performance Chart */}
+          {/* Breed Performance Chart with Multi-Type Switcher */}
           <div className="rounded-2xl border border-border bg-white p-5 shadow-sm dark:bg-slate-900">
-            <div className="pb-3 border-b border-border">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {t.analytics.breedPerformance}
-              </h3>
-              <p className="text-xs text-slate-400">
-                Average Daily Yield (L) vs Butterfat Content %
-              </p>
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {t.analytics.breedPerformance}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Yield (L) vs Butterfat Content %
+                </p>
+              </div>
+
+              {/* Chart Switcher Icons */}
+              <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+                <button
+                  onClick={() => setBreedChartType('bar')}
+                  title="Bar Chart"
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    breedChartType === 'bar'
+                      ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <BarChart2 className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setBreedChartType('area')}
+                  title="Area Chart"
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    breedChartType === 'area'
+                      ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <AreaChartIcon className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setBreedChartType('line')}
+                  title="Line Chart"
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    breedChartType === 'line'
+                      ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <LineChartIcon className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div className="mt-4 h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={breedPerformanceData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                  <XAxis dataKey="breed" tick={{ fontSize: 9 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#0f172a',
-                      borderRadius: '12px',
-                      color: '#fff',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '11px' }} />
-                  <Bar dataKey="avgYield" fill="#0B8D74" name="Yield (L/Day)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="fat" fill="#38BDF8" name="Butterfat %" radius={[4, 4, 0, 0]} />
-                </BarChart>
+                {breedChartType === 'bar' ? (
+                  <BarChart data={breedPerformanceData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis dataKey="breed" tick={{ fontSize: 9 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#0f172a',
+                        borderRadius: '12px',
+                        color: '#fff',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                    <Bar dataKey="avgYield" fill="#0B8D74" name="Yield (L/Day)" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="fat" fill="#38BDF8" name="Butterfat %" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                ) : breedChartType === 'area' ? (
+                  <AreaChart data={breedPerformanceData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="colorBreedYield" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#0B8D74" stopOpacity={0.4} />
+                        <stop offset="95%" stopColor="#0B8D74" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="colorBreedFat" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#38BDF8" stopOpacity={0.4} />
+                        <stop offset="95%" stopColor="#38BDF8" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis dataKey="breed" tick={{ fontSize: 9 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#0f172a',
+                        borderRadius: '12px',
+                        color: '#fff',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                    <Area type="monotone" dataKey="avgYield" stroke="#0B8D74" fill="url(#colorBreedYield)" name="Yield (L/Day)" />
+                    <Area type="monotone" dataKey="fat" stroke="#38BDF8" fill="url(#colorBreedFat)" name="Butterfat %" />
+                  </AreaChart>
+                ) : (
+                  <LineChart data={breedPerformanceData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis dataKey="breed" tick={{ fontSize: 9 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#0f172a',
+                        borderRadius: '12px',
+                        color: '#fff',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                    <Line type="monotone" dataKey="avgYield" stroke="#0B8D74" strokeWidth={3} dot={{ r: 4 }} name="Yield (L/Day)" />
+                    <Line type="monotone" dataKey="fat" stroke="#38BDF8" strokeWidth={3} dot={{ r: 4 }} name="Butterfat %" />
+                  </LineChart>
+                )}
               </ResponsiveContainer>
             </div>
           </div>
 
-          {/* Efficiency Radar Chart */}
+          {/* Efficiency Radar Chart with Multi-Type Switcher */}
           <div className="rounded-2xl border border-border bg-white p-5 shadow-sm dark:bg-slate-900">
-            <div className="pb-3 border-b border-border">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Farm Operational Efficiency Radar (100-Point Index)
-              </h3>
-              <p className="text-xs text-slate-400">
-                Multi-axial evaluation of production, nutrition and health
-              </p>
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Farm Operational Efficiency Radar (100 Index)
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Production, nutrition and health metrics
+                </p>
+              </div>
+
+              {/* Radar Type Switcher */}
+              <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+                <button
+                  onClick={() => setRadarChartType('radar')}
+                  title="Radar Web"
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    radarChartType === 'radar'
+                      ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <span className="font-bold text-xs">🕸</span>
+                </button>
+                <button
+                  onClick={() => setRadarChartType('bar')}
+                  title="Horizontal Bars"
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    radarChartType === 'bar'
+                      ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <BarChart2 className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setRadarChartType('area')}
+                  title="Area Trend"
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    radarChartType === 'area'
+                      ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <AreaChartIcon className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div className="mt-4 h-64 w-full flex items-center justify-center">
               <ResponsiveContainer width="100%" height="100%">
-                <RadarChart data={radarEfficiencyData}>
-                  <PolarGrid stroke="#94a3b8" opacity={0.2} />
-                  <PolarAngleAxis dataKey="metric" tick={{ fontSize: 10 }} />
-                  <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 9 }} />
-                  <Radar
-                    name="Saeed Dairies"
-                    dataKey="A"
-                    stroke={activeColor.primary}
-                    fill={activeColor.primary}
-                    fillOpacity={0.4}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#0f172a',
-                      borderRadius: '12px',
-                      color: '#fff',
-                      fontSize: '12px',
-                    }}
-                  />
-                </RadarChart>
+                {radarChartType === 'radar' ? (
+                  <RadarChart data={radarEfficiencyData}>
+                    <PolarGrid stroke="#94a3b8" opacity={0.2} />
+                    <PolarAngleAxis dataKey="metric" tick={{ fontSize: 10 }} />
+                    <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 9 }} />
+                    <Radar
+                      name="Saeed Dairies"
+                      dataKey="score"
+                      stroke={activeColor.primary}
+                      fill={activeColor.primary}
+                      fillOpacity={0.4}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#0f172a',
+                        borderRadius: '12px',
+                        color: '#fff',
+                        fontSize: '12px',
+                      }}
+                    />
+                  </RadarChart>
+                ) : radarChartType === 'bar' ? (
+                  <BarChart data={radarEfficiencyData} layout="vertical" margin={{ top: 5, right: 20, left: 40, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10 }} />
+                    <YAxis type="category" dataKey="metric" tick={{ fontSize: 9 }} width={90} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#0f172a',
+                        borderRadius: '12px',
+                        color: '#fff',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Bar dataKey="score" fill={activeColor.primary} name="Efficiency Score" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                ) : (
+                  <AreaChart data={radarEfficiencyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis dataKey="metric" tick={{ fontSize: 8 }} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#0f172a',
+                        borderRadius: '12px',
+                        color: '#fff',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Area type="monotone" dataKey="score" stroke={activeColor.primary} fill={activeColor.primary} fillOpacity={0.3} name="Score" />
+                  </AreaChart>
+                )}
               </ResponsiveContainer>
             </div>
           </div>
