@@ -18,13 +18,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Lock,
-  X,
+  Building2,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useTheme } from '@/lib/theme/context';
 import { useAuth } from '@/lib/auth/context';
 import { useData } from '@/lib/data/context';
 import { ModuleAccessPermissions } from '@/lib/types';
+import { Logo } from '../common/Logo';
 
 export type ActiveModuleId =
   | 'dashboard'
@@ -57,8 +58,8 @@ interface NavItem {
 export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
   const { t } = useI18n();
   const { activeColor, sidebarCollapsed, toggleSidebar } = useTheme();
-  const { hasAccess, currentUser } = useAuth();
-  const { animals, inventory, healthRecords } = useData();
+  const { hasAccess, currentUser, isAdminOrChief } = useAuth();
+  const { animals, inventory, healthRecords, farms, activeFarmId } = useData();
 
   const activeWithdrawalCount = healthRecords.filter(
     h => h.withdrawalDays > 0 && h.status === 'Ongoing'
@@ -76,7 +77,8 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
   const canSeeCrops = hasAccess('canAccessCrops');
   const canSeeAnalytics = hasAccess('canAccessAnalytics');
   const canSeeScoring = hasAccess('canAccessScoring');
-  const isSuperAdmin = currentUser?.username === 'Saeeddev' || currentUser?.role === 'Farm Manager';
+
+  const currentFarm = farms.find(f => f.id === activeFarmId);
 
   const navItems: NavItem[] = [
     {
@@ -197,7 +199,7 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
           },
         ]
       : []),
-    ...(isSuperAdmin
+    ...(isAdminOrChief
       ? [
           {
             id: 'userManagement' as ActiveModuleId,
@@ -218,38 +220,28 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
       >
         {/* Top Brand Sidebar Area */}
         <div className="flex h-16 items-center justify-between px-4 border-b border-border">
-          {!sidebarCollapsed && (
-            <div className="flex items-center gap-2.5 overflow-hidden">
-              <div
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-black text-white text-xs shadow-sm"
-                style={{ backgroundColor: activeColor.primary }}
-              >
-                SD
-              </div>
+          {!sidebarCollapsed ? (
+            <div className="flex items-center gap-2 overflow-hidden">
+              <Logo size={32} />
               <div className="truncate">
-                <p className="font-bold text-sm text-slate-900 dark:text-white leading-tight truncate">
+                <p className="font-black text-sm text-slate-900 dark:text-white leading-tight truncate">
                   Saeed Dairies
                 </p>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-none">
-                  Farm OS v2.6
+                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold leading-none truncate">
+                  {activeFarmId === 'all' ? 'Multi-Facility OS' : currentFarm?.name.split('-')[1] || 'Kasur Unit'}
                 </p>
               </div>
             </div>
-          )}
-
-          {sidebarCollapsed && (
-            <div
-              className="mx-auto flex h-8 w-8 items-center justify-center rounded-xl font-black text-white text-xs shadow-sm"
-              style={{ backgroundColor: activeColor.primary }}
-            >
-              SD
+          ) : (
+            <div className="mx-auto">
+              <Logo size={32} />
             </div>
           )}
 
           <button
             onClick={toggleSidebar}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-            title={sidebarCollapsed ? 'Expand' : 'Collapse'}
+            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
           >
             {sidebarCollapsed ? (
               <ChevronRight className="h-4 w-4" />
@@ -259,7 +251,7 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
           </button>
         </div>
 
-        {/* Navigation Links (Strictly Privacy-Filtered by Active Role) */}
+        {/* Navigation Links */}
         <div className="flex-1 overflow-y-auto p-3 space-y-1">
           {navItems.map(item => {
             const isActive = activeModule === item.id;
@@ -270,7 +262,7 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
                 key={item.id}
                 onClick={() => setActiveModule(item.id)}
                 title={item.label}
-                className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all ${
+                className={`group flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-all ${
                   isActive
                     ? 'text-white shadow-md'
                     : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
@@ -316,13 +308,13 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
         {/* Footer Role Badge */}
         {!sidebarCollapsed && (
           <div className="border-t border-border p-3">
-            <div className="rounded-xl border border-border bg-slate-50 p-3 dark:bg-slate-800/60">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <div className="rounded-2xl border border-border bg-slate-50 p-3 dark:bg-slate-800/60">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
                 <span className="truncate">{currentUser?.fullName || 'Staff Member'}</span>
                 <span className="flex h-2 w-2 rounded-full bg-emerald-500"></span>
               </div>
-              <p className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                {currentUser?.role || 'Farm Staff'}
+              <p className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                {currentUser?.role || 'Staff'}
               </p>
             </div>
           </div>

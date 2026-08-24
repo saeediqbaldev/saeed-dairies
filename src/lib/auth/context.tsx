@@ -8,11 +8,13 @@ interface AuthContextType {
   currentUser: UserAccount | null;
   users: UserAccount[];
   isAuthenticated: boolean;
+  isAdminOrChief: boolean;
   login: (username: string, password: string) => { success: boolean; message?: string };
   logout: () => void;
   hasAccess: (moduleKey: keyof ModuleAccessPermissions) => boolean;
   addUser: (user: Omit<UserAccount, 'id' | 'createdAt'>, password?: string) => void;
   updateUserPermissions: (userId: string, permissions: ModuleAccessPermissions) => void;
+  updateUserProfile: (userId: string, profileData: Partial<Omit<UserAccount, 'id' | 'role' | 'permissions'>>) => void;
   toggleUserStatus: (userId: string) => void;
   deleteUser: (userId: string) => void;
 }
@@ -47,22 +49,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('saeed_users_data', JSON.stringify(newUsers));
   };
 
+  const isAdminOrChief = React.useMemo(() => {
+    if (!currentUser) return false;
+    const role = currentUser.role.toLowerCase();
+    const user = currentUser.username.toLowerCase();
+    return (
+      user === 'saeeddev' ||
+      role.includes('admin') ||
+      role.includes('chief') ||
+      role.includes('owner') ||
+      role.includes('farm manager')
+    );
+  }, [currentUser]);
+
   const login = (username: string, password: string) => {
-    // Super Admin hardcoded check
-    if (username.trim() === 'Saeeddev' && password === 'Saeed@@2026') {
-      const adminUser = users.find(u => u.username === 'Saeeddev') || INITIAL_USERS[0];
+    const trimmedUser = username.trim();
+    if (trimmedUser.toLowerCase() === 'saeeddev' && password === 'Saeed@@2026') {
+      const adminUser = users.find(u => u.username.toLowerCase() === 'saeeddev') || INITIAL_USERS[0];
       setCurrentUser(adminUser);
       localStorage.setItem('saeed_current_user', JSON.stringify(adminUser));
       return { success: true };
     }
 
-    // Other users check
     const found = users.find(
-      u => u.username.toLowerCase() === username.trim().toLowerCase() && u.isActive
+      u => u.username.toLowerCase() === trimmedUser.toLowerCase() && u.isActive
     );
 
     if (found) {
-      // In demo mode, standard password or same password accepted
       setCurrentUser(found);
       localStorage.setItem('saeed_current_user', JSON.stringify(found));
       return { success: true };
@@ -78,8 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const hasAccess = (moduleKey: keyof ModuleAccessPermissions): boolean => {
     if (!currentUser) return false;
-    // Super Admin has master unrestricted access
-    if (currentUser.username === 'Saeeddev') return true;
+    if (isAdminOrChief) return true;
     return !!currentUser.permissions[moduleKey];
   };
 
@@ -108,14 +120,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     saveUsers(updated);
   };
 
+  const updateUserProfile = (userId: string, profileData: Partial<Omit<UserAccount, 'id' | 'role' | 'permissions'>>) => {
+    const updated = users.map(u => {
+      if (u.id === userId) {
+        // Prevent editing role or permissions here
+        const mod = {
+          ...u,
+          fullName: profileData.fullName ?? u.fullName,
+          username: profileData.username ?? u.username,
+          email: profileData.email ?? u.email,
+          phone: profileData.phone ?? u.phone,
+          cnic: profileData.cnic ?? u.cnic,
+          avatar: profileData.avatar ?? u.avatar,
+        };
+        if (currentUser && currentUser.id === userId) {
+          setCurrentUser(mod);
+          localStorage.setItem('saeed_current_user', JSON.stringify(mod));
+        }
+        return mod;
+      }
+      return u;
+    });
+    saveUsers(updated);
+  };
+
   const toggleUserStatus = (userId: string) => {
-    if (userId === 'user-admin') return; // Cannot disable super admin
+    if (userId === 'user-admin') return;
     const updated = users.map(u => (u.id === userId ? { ...u, isActive: !u.isActive } : u));
     saveUsers(updated);
   };
 
   const deleteUser = (userId: string) => {
-    if (userId === 'user-admin') return; // Cannot delete super admin
+    if (userId === 'user-admin') return;
     const updated = users.filter(u => u.id !== userId);
     saveUsers(updated);
   };
@@ -126,11 +162,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         currentUser,
         users,
         isAuthenticated: !!currentUser,
+        isAdminOrChief,
         login,
         logout,
         hasAccess,
         addUser,
         updateUserPermissions,
+        updateUserProfile,
         toggleUserStatus,
         deleteUser,
       }}

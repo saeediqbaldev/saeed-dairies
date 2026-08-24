@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Lock, User, KeyRound, ShieldAlert, CheckCircle2, Users } from 'lucide-react';
+import { X, Lock, User, KeyRound, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useTheme } from '@/lib/theme/context';
 import { useAuth } from '@/lib/auth/context';
+import { useModalDismiss } from '@/lib/hooks/useModalDismiss';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -15,6 +16,8 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const { t } = useI18n();
   const { activeColor } = useTheme();
   const { login, users, currentUser } = useAuth();
+
+  const { modalRef, handleBackdropClick } = useModalDismiss({ isOpen, onClose });
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -45,8 +48,14 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in">
-      <div className="w-full max-w-md rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95">
+    <div
+      onClick={handleBackdropClick}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in"
+    >
+      <div
+        ref={modalRef}
+        className="w-full max-w-md rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95"
+      >
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-border pb-4">
           <div className="flex items-center gap-2.5">
@@ -132,7 +141,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
           </button>
         </form>
 
-        {/* Quick Account Switcher (Simulation for testing RBAC) */}
+        {/* Quick Role Switcher */}
         <div className="mt-5 border-t border-border pt-4">
           <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
             Switch Staff Profile (Role Simulation)

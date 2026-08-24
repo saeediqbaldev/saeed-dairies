@@ -26,7 +26,7 @@ import {
   Package,
   Sprout,
   Users,
-  Shield,
+  Building2,
 } from 'lucide-react';
 import {
   AreaChart,
@@ -50,19 +50,19 @@ import { useTheme } from '@/lib/theme/context';
 import { useAuth } from '@/lib/auth/context';
 import { useData } from '@/lib/data/context';
 import { ActiveModuleId } from '../layout/Sidebar';
-import { ModuleAccessPermissions } from '@/lib/types';
+import { CustomChartTooltip } from '../common/CustomChartTooltip';
 
 interface DashboardModuleProps {
   onNavigate: (module: ActiveModuleId) => void;
 }
 
 type ChartType = 'area' | 'bar' | 'line';
-type PieChartType = 'pie' | 'donut' | 'bar';
+type PieChartType = 'donut' | 'pie' | 'bar';
 
 export function DashboardModule({ onNavigate }: DashboardModuleProps) {
   const { t } = useI18n();
   const { activeColor } = useTheme();
-  const { hasAccess, currentUser } = useAuth();
+  const { hasAccess, currentUser, isAdminOrChief } = useAuth();
   const {
     animals,
     milkRecords,
@@ -73,6 +73,8 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
     crops,
     scores,
     activities,
+    farms,
+    activeFarmId,
   } = useData();
 
   // Multi-type chart selections
@@ -93,21 +95,42 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
   const canSeeAnalytics = hasAccess('canAccessAnalytics');
   const canSeeScoring = hasAccess('canAccessScoring');
 
-  // Computed metrics (only computed if permitted)
-  const totalAnimals = animals.length;
-  const lactatingCount = animals.filter(a => a.stage === 'Lactating').length;
-  const pregnantCount = animals.filter(a => a.stage === 'Pregnant').length;
-  const totalMilkToday = milkRecords.reduce((sum, r) => sum + r.yieldLiters, 0);
+  // Farm filtered datasets
+  const farmFilteredAnimals = useMemo(() => {
+    if (activeFarmId === 'all') return animals;
+    return animals.filter(a => !a.farmId || a.farmId === activeFarmId);
+  }, [animals, activeFarmId]);
+
+  const farmFilteredMilk = useMemo(() => {
+    if (activeFarmId === 'all') return milkRecords;
+    return milkRecords.filter(m => !m.farmId || m.farmId === activeFarmId);
+  }, [milkRecords, activeFarmId]);
+
+  const farmFilteredHealth = useMemo(() => {
+    if (activeFarmId === 'all') return healthRecords;
+    return healthRecords.filter(h => !h.farmId || h.farmId === activeFarmId);
+  }, [healthRecords, activeFarmId]);
+
+  const farmFilteredTransactions = useMemo(() => {
+    if (activeFarmId === 'all') return transactions;
+    return transactions.filter(t => !t.farmId || t.farmId === activeFarmId);
+  }, [transactions, activeFarmId]);
+
+  // Computed metrics
+  const totalAnimals = farmFilteredAnimals.length;
+  const lactatingCount = farmFilteredAnimals.filter(a => a.stage === 'Lactating').length;
+  const pregnantCount = farmFilteredAnimals.filter(a => a.stage === 'Pregnant').length;
+  const totalMilkToday = farmFilteredMilk.reduce((sum, r) => sum + r.yieldLiters, 0);
   const avgFat = 4.8;
-  const activeWithdrawals = healthRecords.filter(
+  const activeWithdrawals = farmFilteredHealth.filter(
     h => h.withdrawalDays > 0 && h.status === 'Ongoing'
   ).length;
   const lowStockCount = inventory.filter(i => i.status === 'Low_Stock').length;
 
-  const totalIncome = transactions
+  const totalIncome = farmFilteredTransactions
     .filter(t => t.type === 'Income')
     .reduce((sum, t) => sum + t.amount, 0);
-  const totalExpenses = transactions
+  const totalExpenses = farmFilteredTransactions
     .filter(t => t.type === 'Expense')
     .reduce((sum, t) => sum + t.amount, 0);
   const netProfit = totalIncome - totalExpenses;
@@ -125,17 +148,28 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
 
   // Herd Structure Pie Data
   const herdDistribution = useMemo(() => [
-    { name: 'Lactating', value: lactatingCount, color: '#0B8D74' },
-    { name: 'Pregnant', value: pregnantCount, color: '#38BDF8' },
-    { name: 'Heifers', value: animals.filter(a => a.stage === 'Heifer').length, color: '#F59E0B' },
-    { name: 'Calves', value: animals.filter(a => a.stage === 'Calf').length, color: '#8B5CF6' },
-    { name: 'Bulls', value: animals.filter(a => a.stage === 'Breeding Bull').length, color: '#EC4899' },
-  ], [animals, lactatingCount, pregnantCount]);
+    { name: 'Lactating', value: Math.max(1, lactatingCount), color: '#0B8D74' },
+    { name: 'Pregnant', value: Math.max(1, pregnantCount), color: '#38BDF8' },
+    { name: 'Heifers', value: Math.max(1, farmFilteredAnimals.filter(a => a.stage === 'Heifer').length), color: '#F59E0B' },
+    { name: 'Calves', value: Math.max(1, farmFilteredAnimals.filter(a => a.stage === 'Calf').length), color: '#8B5CF6' },
+    { name: 'Bulls', value: Math.max(1, farmFilteredAnimals.filter(a => a.stage === 'Breeding Bull').length), color: '#EC4899' },
+  ], [farmFilteredAnimals, lactatingCount, pregnantCount]);
 
-  // Privacy-Filtered Activity Stream / News Feed
+  // Privacy-Enforced Activity Stream / News Feed
   const filteredActivities = useMemo(() => {
     return activities.filter(act => {
-      const type = act.entityType?.toLowerCase() || '';
+      const type = (act.entityType || act.module || '').toLowerCase();
+      const isActorAdminOrChief =
+        act.userRole?.toLowerCase().includes('admin') ||
+        act.userRole?.toLowerCase().includes('chief') ||
+        act.userName?.toLowerCase() === 'saeeddev';
+
+      // Non-Admin/Chief cannot see Admin/Chief internal activities unless it belongs to their department
+      if (!isAdminOrChief && isActorAdminOrChief && act.userId !== currentUser?.id) {
+        if (!type.includes('milk') && !type.includes('herd') && !type.includes('health')) {
+          return false;
+        }
+      }
 
       // Privacy check: only show activities user has permission to see
       if (type.includes('finance') || type.includes('transaction') || type.includes('salary')) {
@@ -163,7 +197,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
         if (!canSeeCrops) return false;
       }
 
-      // Filter tabs check
+      // Tab filter
       if (activityFilter === 'milking' && !type.includes('milk')) return false;
       if (activityFilter === 'health' && !type.includes('health') && !type.includes('vaccin')) return false;
       if (activityFilter === 'breeding' && !type.includes('breeding') && !type.includes('insemin')) return false;
@@ -171,40 +205,40 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
 
       return true;
     });
-  }, [activities, canSeeFinance, canSeeEmployees, canSeeHealth, canSeeBreeding, canSeeMilk, canSeeHerd, canSeeInventory, canSeeFeed, canSeeCrops, activityFilter]);
+  }, [activities, canSeeFinance, canSeeEmployees, canSeeHealth, canSeeBreeding, canSeeMilk, canSeeHerd, canSeeInventory, canSeeFeed, canSeeCrops, activityFilter, isAdminOrChief, currentUser]);
 
   // Authorized Module Fast-Access Cards
   const permittedModules = useMemo(() => {
     const all = [
-      { id: 'herd', title: t.modules.herd, desc: t.modules.herdDesc, icon: Layers, perm: canSeeHerd },
-      { id: 'milk', title: t.modules.milk, desc: t.modules.milkDesc, icon: Droplets, perm: canSeeMilk },
-      { id: 'health', title: t.modules.health, desc: t.modules.healthDesc, icon: HeartPulse, perm: canSeeHealth },
-      { id: 'breeding', title: t.modules.breeding, desc: t.modules.breedingDesc, icon: Dna, perm: canSeeBreeding },
-      { id: 'feed', title: t.modules.feed, desc: t.modules.feedDesc, icon: UtensilsCrossed, perm: canSeeFeed },
-      { id: 'finance', title: t.modules.finance, desc: t.modules.financeDesc, icon: CircleDollarSign, perm: canSeeFinance },
-      { id: 'employees', title: t.modules.employees, desc: t.modules.employeesDesc, icon: Users, perm: canSeeEmployees },
-      { id: 'inventory', title: t.modules.inventory, desc: t.modules.inventoryDesc, icon: Package, perm: canSeeInventory },
-      { id: 'crops', title: t.modules.crops, desc: t.modules.cropsDesc, icon: Sprout, perm: canSeeCrops },
-      { id: 'analytics', title: t.modules.analytics, desc: t.modules.analyticsDesc, icon: TrendingUp, perm: canSeeAnalytics },
-      { id: 'scoring', title: t.modules.scoring, desc: t.modules.scoringDesc, icon: Award, perm: canSeeScoring },
+      { id: 'herd', title: t.modules.herd, icon: Layers, perm: canSeeHerd },
+      { id: 'milk', title: t.modules.milk, icon: Droplets, perm: canSeeMilk },
+      { id: 'health', title: t.modules.health, icon: HeartPulse, perm: canSeeHealth },
+      { id: 'breeding', title: t.modules.breeding, icon: Dna, perm: canSeeBreeding },
+      { id: 'feed', title: t.modules.feed, icon: UtensilsCrossed, perm: canSeeFeed },
+      { id: 'finance', title: t.modules.finance, icon: CircleDollarSign, perm: canSeeFinance },
+      { id: 'employees', title: t.modules.employees, icon: Users, perm: canSeeEmployees },
+      { id: 'inventory', title: t.modules.inventory, icon: Package, perm: canSeeInventory },
+      { id: 'crops', title: t.modules.crops, icon: Sprout, perm: canSeeCrops },
+      { id: 'analytics', title: t.modules.analytics, icon: TrendingUp, perm: canSeeAnalytics },
+      { id: 'scoring', title: t.modules.scoring, icon: Award, perm: canSeeScoring },
     ];
     return all.filter(m => m.perm);
   }, [canSeeHerd, canSeeMilk, canSeeHealth, canSeeBreeding, canSeeFeed, canSeeFinance, canSeeEmployees, canSeeInventory, canSeeCrops, canSeeAnalytics, canSeeScoring, t.modules]);
 
   const getActivityIcon = (entityType?: string) => {
     const type = entityType?.toLowerCase() || '';
-    if (type.includes('milk')) return <Droplets className="h-3.5 w-3.5 text-sky-500" />;
-    if (type.includes('health') || type.includes('vaccine')) return <HeartPulse className="h-3.5 w-3.5 text-rose-500" />;
-    if (type.includes('breeding')) return <Dna className="h-3.5 w-3.5 text-purple-500" />;
-    if (type.includes('finance') || type.includes('transaction')) return <CircleDollarSign className="h-3.5 w-3.5 text-emerald-500" />;
-    if (type.includes('inventory')) return <Package className="h-3.5 w-3.5 text-amber-500" />;
-    if (type.includes('feed')) return <UtensilsCrossed className="h-3.5 w-3.5 text-lime-600" />;
-    return <Layers className="h-3.5 w-3.5 text-emerald-600" />;
+    if (type.includes('milk')) return <Droplets className="h-4 w-4 text-sky-500" />;
+    if (type.includes('health') || type.includes('vaccine')) return <HeartPulse className="h-4 w-4 text-rose-500" />;
+    if (type.includes('breeding')) return <Dna className="h-4 w-4 text-purple-500" />;
+    if (type.includes('finance') || type.includes('transaction')) return <CircleDollarSign className="h-4 w-4 text-emerald-500" />;
+    if (type.includes('inventory')) return <Package className="h-4 w-4 text-amber-500" />;
+    if (type.includes('feed')) return <UtensilsCrossed className="h-4 w-4 text-lime-600" />;
+    return <Layers className="h-4 w-4 text-emerald-600" />;
   };
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Top Banner with Role-Specific Greetings */}
+      {/* Top Banner */}
       <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-r from-emerald-950 via-teal-900 to-slate-900 p-6 sm:p-7 text-white shadow-xl">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
           <div className="space-y-2 max-w-xl">
@@ -213,27 +247,25 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
               <span>Saeed Dairies Farm Operations</span>
               <span className="opacity-60">•</span>
               <span className="font-mono text-[11px] text-emerald-200">
-                {currentUser?.role || 'Authorized Staff'}
+                {currentUser?.role || 'Staff'}
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight">
               Welcome, {currentUser?.fullName || 'Operator'}
             </h1>
             <p className="text-xs sm:text-sm text-emerald-100/80 leading-relaxed">
-              {currentUser?.role === 'Senior Veterinarian'
-                ? 'Your veterinary medical alerts, withdrawal safety countdowns, and breeding schedules are synchronized.'
-                : currentUser?.role === 'Accountant'
-                ? 'Financial cashflow, commercial milk invoices, and payroll balances are ready for reconciliation.'
-                : 'Real-time monitoring across your assigned farm departments and live field operations.'}
+              {activeFarmId === 'all'
+                ? 'Monitoring all 3 farm locations: Kasur, Okara, and Sahiwal.'
+                : `Currently viewing ${farms.find(f => f.id === activeFarmId)?.name || 'Kasur Facility'}.`}
             </p>
           </div>
 
-          {/* Quick Action Buttons (Only for permitted modules) */}
-          <div className="flex flex-wrap gap-2.5">
+          {/* Quick Action Buttons */}
+          <div className="flex flex-wrap gap-2">
             {canSeeMilk && (
               <button
                 onClick={() => onNavigate('milk')}
-                className="flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-slate-900 shadow-md hover:bg-slate-100 transition"
+                className="flex items-center gap-1.5 rounded-2xl bg-white px-3.5 py-2 text-xs font-bold text-slate-900 shadow-md hover:bg-slate-100 transition"
               >
                 <Droplets className="h-4 w-4 text-sky-500" />
                 <span>{t.milk.recordMilk}</span>
@@ -243,44 +275,34 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
             {canSeeHerd && (
               <button
                 onClick={() => onNavigate('herd')}
-                className="flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-md hover:bg-emerald-500 transition"
+                className="flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-md hover:bg-emerald-500 transition"
               >
                 <PlusCircle className="h-4 w-4" />
                 <span>{t.herd.registerAnimal}</span>
               </button>
             )}
-
-            {canSeeFinance && !canSeeHerd && (
-              <button
-                onClick={() => onNavigate('finance')}
-                className="flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-md hover:bg-emerald-500 transition"
-              >
-                <CircleDollarSign className="h-4 w-4" />
-                <span>Add Transaction</span>
-              </button>
-            )}
           </div>
         </div>
 
-        {/* Decorative Background Glows */}
+        {/* Decorative Background Elements */}
         <div className="absolute -right-10 -bottom-10 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl" />
         <div className="absolute right-1/3 -top-10 h-48 w-48 rounded-full bg-sky-500/10 blur-2xl" />
       </div>
 
       {/* Role-Protected Summary Metric Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Total Herd Metric (Only if canSeeHerd) */}
+        {/* Total Herd Metric */}
         {canSeeHerd && (
           <div
             onClick={() => onNavigate('herd')}
-            className="group cursor-pointer rounded-2xl border border-border bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-slate-900 card-hover-glow"
+            className="group cursor-pointer rounded-3xl border border-border bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-slate-900 card-hover-glow"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 {t.modules.herd}
               </span>
               <div
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm"
+                className="flex h-9 w-9 items-center justify-center rounded-2xl text-white shadow-sm"
                 style={{ backgroundColor: activeColor.primary }}
               >
                 <Layers className="h-4 w-4" />
@@ -289,7 +311,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
             <div className="mt-3">
               <h3 className="text-2xl font-black text-slate-900 dark:text-white">
                 {totalAnimals}{' '}
-                <span className="text-sm font-semibold text-slate-400">Animals</span>
+                <span className="text-sm font-semibold text-slate-400">Head</span>
               </h3>
               <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                 {lactatingCount} Lactating • {pregnantCount} Pregnant
@@ -298,17 +320,17 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
           </div>
         )}
 
-        {/* Today's Milk Metric (Only if canSeeMilk) */}
+        {/* Today's Milk Metric */}
         {canSeeMilk && (
           <div
             onClick={() => onNavigate('milk')}
-            className="group cursor-pointer rounded-2xl border border-border bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-slate-900 card-hover-glow"
+            className="group cursor-pointer rounded-3xl border border-border bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-slate-900 card-hover-glow"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 {t.milk.totalYieldToday}
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500 text-white shadow-sm shadow-sky-500/20">
+              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-sky-500 text-white shadow-sm shadow-sky-500/20">
                 <Droplets className="h-4 w-4" />
               </div>
             </div>
@@ -318,23 +340,23 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                 <span className="text-sm font-semibold text-slate-400">Liters</span>
               </h3>
               <p className="mt-1 text-xs text-sky-600 dark:text-sky-400 font-medium">
-                Avg Fat: {avgFat}% • Avg SNF: 8.9%
+                Avg Fat: {avgFat}% • SNF: 8.9%
               </p>
             </div>
           </div>
         )}
 
-        {/* Net Profit Metric (STRICTLY PRIVACY PROTECTED: Only if canSeeFinance) */}
+        {/* Net Profit Metric (STRICT PRIVACY: Only if canSeeFinance) */}
         {canSeeFinance && (
           <div
             onClick={() => onNavigate('finance')}
-            className="group cursor-pointer rounded-2xl border border-border bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-slate-900 card-hover-glow"
+            className="group cursor-pointer rounded-3xl border border-border bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-slate-900 card-hover-glow"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 {t.finance.netProfit}
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm shadow-emerald-500/20">
+              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm shadow-emerald-500/20">
                 <CircleDollarSign className="h-4 w-4" />
               </div>
             </div>
@@ -343,23 +365,23 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                 PKR {(netProfit / 1000).toFixed(0)}k
               </h3>
               <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                Income: PKR {(totalIncome / 1000).toFixed(0)}k • Ledger Active
+                Income: PKR {(totalIncome / 1000).toFixed(0)}k
               </p>
             </div>
           </div>
         )}
 
-        {/* Health & Safety Metric (Only if canSeeHealth or canSeeInventory) */}
+        {/* Operational Safety Metric */}
         {(canSeeHealth || canSeeInventory) && (
           <div
             onClick={() => onNavigate(canSeeHealth ? 'health' : 'inventory')}
-            className="group cursor-pointer rounded-2xl border border-border bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-slate-900 card-hover-glow"
+            className="group cursor-pointer rounded-3xl border border-border bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-slate-900 card-hover-glow"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Operational Alerts
+                Safety Alerts
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500 text-white shadow-sm shadow-rose-500/20">
+              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-rose-500 text-white shadow-sm shadow-rose-500/20">
                 <HeartPulse className="h-4 w-4" />
               </div>
             </div>
@@ -369,7 +391,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                 <span className="text-sm font-semibold text-slate-400">Active</span>
               </h3>
               <p className="mt-1 text-xs text-rose-500 font-medium">
-                {canSeeHealth && `${activeWithdrawals} Milk Withholding`}
+                {canSeeHealth && `${activeWithdrawals} Withholding`}
                 {canSeeHealth && canSeeInventory && ' • '}
                 {canSeeInventory && `${lowStockCount} Low Stock`}
               </p>
@@ -381,7 +403,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
       {/* Interactive Multi-Type Charts Section */}
       {(canSeeMilk || canSeeHerd) && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Milk Production Yield Graph with Multi-Type Switcher (Area / Bar / Line) */}
+          {/* Milk Yield Graph with Multi-Type Switcher */}
           {canSeeMilk && (
             <div className={`rounded-3xl border border-border bg-white p-6 shadow-sm dark:bg-slate-900 ${canSeeHerd ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border gap-3">
@@ -395,11 +417,11 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                 </div>
 
                 {/* Multi-Type Chart Switcher Icons */}
-                <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+                <div className="flex items-center gap-1 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800">
                   <button
                     onClick={() => setMilkChartType('area')}
                     title="Area Chart"
-                    className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    className={`flex h-7 w-7 items-center justify-center rounded-xl text-xs transition ${
                       milkChartType === 'area'
                         ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
                         : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -410,7 +432,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                   <button
                     onClick={() => setMilkChartType('bar')}
                     title="Bar Chart"
-                    className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    className={`flex h-7 w-7 items-center justify-center rounded-xl text-xs transition ${
                       milkChartType === 'bar'
                         ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
                         : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -421,7 +443,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                   <button
                     onClick={() => setMilkChartType('line')}
                     title="Line Chart"
-                    className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    className={`flex h-7 w-7 items-center justify-center rounded-xl text-xs transition ${
                       milkChartType === 'line'
                         ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
                         : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -432,7 +454,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                 </div>
               </div>
 
-              {/* Dynamic Chart Body */}
+              {/* Dynamic Chart Body with Crystal-Clear Custom Tooltip */}
               <div className="mt-5 h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   {milkChartType === 'area' ? (
@@ -450,15 +472,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                       <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                       <XAxis dataKey="day" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderRadius: '12px',
-                          color: '#fff',
-                          fontSize: '12px',
-                          border: 'none',
-                        }}
-                      />
+                      <Tooltip content={<CustomChartTooltip valueSuffix=" Liters" />} />
                       <Legend wrapperStyle={{ fontSize: '11px' }} />
                       <Area
                         type="monotone"
@@ -467,7 +481,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                         strokeWidth={3}
                         fillOpacity={1}
                         fill="url(#colorTotalYield)"
-                        name="Total Yield (L)"
+                        name="Total Yield"
                       />
                       <Area
                         type="monotone"
@@ -476,7 +490,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                         strokeWidth={2}
                         fillOpacity={1}
                         fill="url(#colorMorningYield)"
-                        name="Morning Shift (L)"
+                        name="Morning Shift"
                       />
                     </AreaChart>
                   ) : milkChartType === 'bar' ? (
@@ -484,33 +498,17 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                       <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                       <XAxis dataKey="day" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderRadius: '12px',
-                          color: '#fff',
-                          fontSize: '12px',
-                          border: 'none',
-                        }}
-                      />
+                      <Tooltip content={<CustomChartTooltip valueSuffix=" Liters" />} />
                       <Legend wrapperStyle={{ fontSize: '11px' }} />
-                      <Bar dataKey="morning" fill="#38BDF8" name="Morning Shift (L)" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="evening" fill="#0B8D74" name="Evening Shift (L)" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="morning" fill="#38BDF8" name="Morning Shift" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="evening" fill="#0B8D74" name="Evening Shift" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   ) : (
                     <LineChart data={milkTrendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                       <XAxis dataKey="day" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderRadius: '12px',
-                          color: '#fff',
-                          fontSize: '12px',
-                          border: 'none',
-                        }}
-                      />
+                      <Tooltip content={<CustomChartTooltip valueSuffix=" Liters" />} />
                       <Legend wrapperStyle={{ fontSize: '11px' }} />
                       <Line
                         type="monotone"
@@ -518,8 +516,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                         stroke={activeColor.primary}
                         strokeWidth={3}
                         dot={{ r: 4 }}
-                        activeDot={{ r: 6 }}
-                        name="Total Yield (L)"
+                        name="Total Yield"
                       />
                       <Line
                         type="monotone"
@@ -527,7 +524,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                         stroke="#38BDF8"
                         strokeWidth={2}
                         dot={{ r: 3 }}
-                        name="Morning Shift (L)"
+                        name="Morning Shift"
                       />
                     </LineChart>
                   )}
@@ -536,7 +533,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
             </div>
           )}
 
-          {/* Herd Structure Breakdown with Multi-Type Switcher (Donut / Pie / Bar) */}
+          {/* Herd Composition Breakdown with Multi-Type Switcher & High-Contrast Tooltip */}
           {canSeeHerd && (
             <div className="rounded-3xl border border-border bg-white p-6 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between pb-4 border-b border-border">
@@ -545,16 +542,16 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                     Herd Composition
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Lactation & age category breakdown
+                    Stage distribution
                   </p>
                 </div>
 
                 {/* Multi-Type Switcher */}
-                <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+                <div className="flex items-center gap-1 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800">
                   <button
                     onClick={() => setHerdChartType('donut')}
                     title="Donut Chart"
-                    className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    className={`flex h-7 w-7 items-center justify-center rounded-xl text-xs transition ${
                       herdChartType === 'donut'
                         ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
                         : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -564,19 +561,19 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                   </button>
                   <button
                     onClick={() => setHerdChartType('pie')}
-                    title="Solid Pie Chart"
-                    className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    title="Solid Pie"
+                    className={`flex h-7 w-7 items-center justify-center rounded-xl text-xs transition ${
                       herdChartType === 'pie'
                         ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
                         : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                     }`}
                   >
-                    <span className="font-black text-[10px]">●</span>
+                    <span className="font-black text-[11px]">●</span>
                   </button>
                   <button
                     onClick={() => setHerdChartType('bar')}
                     title="Category Bars"
-                    className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
+                    className={`flex h-7 w-7 items-center justify-center rounded-xl text-xs transition ${
                       herdChartType === 'bar'
                         ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
                         : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -587,7 +584,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                 </div>
               </div>
 
-              {/* Dynamic Herd Chart Body */}
+              {/* Dynamic Herd Chart with High-Contrast Tooltip */}
               <div className="mt-4 flex h-48 items-center justify-center">
                 <ResponsiveContainer width="100%" height="100%">
                   {herdChartType === 'donut' || herdChartType === 'pie' ? (
@@ -596,7 +593,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                         data={herdDistribution}
                         cx="50%"
                         cy="50%"
-                        innerRadius={herdChartType === 'donut' ? 48 : 0}
+                        innerRadius={herdChartType === 'donut' ? 46 : 0}
                         outerRadius={72}
                         paddingAngle={herdChartType === 'donut' ? 4 : 2}
                         dataKey="value"
@@ -605,28 +602,14 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                           <Cell key={`cell-${index}`} fill={entry.color} />
                         ))}
                       </Pie>
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderRadius: '12px',
-                          color: '#fff',
-                          fontSize: '12px',
-                        }}
-                      />
+                      <Tooltip content={<CustomChartTooltip valueSuffix=" Animals" />} />
                     </PieChart>
                   ) : (
                     <BarChart data={herdDistribution} layout="vertical" margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
                       <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                       <XAxis type="number" tick={{ fontSize: 10 }} />
                       <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={70} />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderRadius: '12px',
-                          color: '#fff',
-                          fontSize: '12px',
-                        }}
-                      />
+                      <Tooltip content={<CustomChartTooltip valueSuffix=" Animals" />} />
                       <Bar dataKey="value" name="Head Count" radius={[0, 4, 4, 0]}>
                         {herdDistribution.map((entry, index) => (
                           <Cell key={`cell-bar-${index}`} fill={entry.color} />
@@ -656,11 +639,11 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
         </div>
       )}
 
-      {/* LIVE FARM OPERATIONS NEWS FEED & ACTIVITY STREAM (NEW) */}
+      {/* LIVE FARM OPERATIONS NEWS FEED & ACTIVITY STREAM */}
       <div className="rounded-3xl border border-border bg-white p-6 shadow-sm dark:bg-slate-900">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
               <Activity className="h-4 w-4" />
             </div>
             <div>
@@ -668,7 +651,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                 Live Farm Operations News Feed & Audit Trail
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Chronological timeline of milking shifts, veterinary diagnoses, artificial insemination, and warehouse logs
+                Real-time operational events and staff activity logs
               </p>
             </div>
           </div>
@@ -677,7 +660,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <button
               onClick={() => setActivityFilter('all')}
-              className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+              className={`rounded-xl px-2.5 py-1 font-semibold transition ${
                 activityFilter === 'all'
                   ? 'bg-emerald-600 text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -688,7 +671,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
             {canSeeMilk && (
               <button
                 onClick={() => setActivityFilter('milking')}
-                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                className={`rounded-xl px-2.5 py-1 font-semibold transition ${
                   activityFilter === 'milking'
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -700,7 +683,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
             {canSeeHealth && (
               <button
                 onClick={() => setActivityFilter('health')}
-                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                className={`rounded-xl px-2.5 py-1 font-semibold transition ${
                   activityFilter === 'health'
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -712,7 +695,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
             {canSeeBreeding && (
               <button
                 onClick={() => setActivityFilter('breeding')}
-                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                className={`rounded-xl px-2.5 py-1 font-semibold transition ${
                   activityFilter === 'breeding'
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -724,7 +707,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
             {canSeeFinance && (
               <button
                 onClick={() => setActivityFilter('finance')}
-                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                className={`rounded-xl px-2.5 py-1 font-semibold transition ${
                   activityFilter === 'finance'
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -746,11 +729,11 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
             filteredActivities.slice(0, 8).map(act => (
               <div
                 key={act.id}
-                className="flex items-start justify-between py-3.5 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 px-2 rounded-xl transition gap-3"
+                className="flex items-start justify-between py-3.5 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 px-2 rounded-2xl transition gap-3"
               >
                 <div className="flex items-start gap-3">
                   <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800">
-                    {getActivityIcon(act.entityType)}
+                    {getActivityIcon(act.entityType || act.module)}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
@@ -759,7 +742,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                       </span>
                       {act.action && (
                         <span
-                          className={`rounded px-1.5 py-0.2 text-[9px] font-bold uppercase ${
+                          className={`rounded-md px-1.5 py-0.2 text-[9px] font-bold uppercase ${
                             act.action === 'CREATE'
                               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                               : act.action === 'UPDATE'
@@ -783,8 +766,8 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                 </div>
 
                 <div className="shrink-0 text-right">
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                    {act.entityType || 'Farm Event'}
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                    {act.module || 'Farm Event'}
                   </span>
                 </div>
               </div>
@@ -793,43 +776,38 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
         </div>
       </div>
 
-      {/* Authorized Farm Management Modules (Strictly RBAC Filtered) */}
+      {/* Authorized Farm Management Modules */}
       <div>
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Assigned Farm Management Modules ({permittedModules.length})
+              Assigned Farm Modules ({permittedModules.length})
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Only modules permitted for your security role are shown below
+              Direct access to your authorized operational areas
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
           {permittedModules.map(mod => {
             const ModIcon = mod.icon;
             return (
-              <div
+              <button
                 key={mod.id}
                 onClick={() => onNavigate(mod.id as ActiveModuleId)}
-                className="group cursor-pointer rounded-2xl border border-border bg-white p-4 shadow-sm transition hover:border-emerald-500/50 hover:shadow-md dark:bg-slate-900"
+                className="group flex flex-col items-center text-center rounded-2xl border border-border bg-white p-3.5 shadow-sm transition hover:border-emerald-500/50 hover:shadow-md dark:bg-slate-900 card-hover-glow"
               >
-                <div className="flex items-center gap-3">
-                  <div
-                    className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm transition group-hover:scale-105"
-                    style={{ backgroundColor: activeColor.primary }}
-                  >
-                    <ModIcon className="h-4 w-4" />
-                  </div>
-                  <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition truncate">
-                    {mod.title}
-                  </h4>
+                <div
+                  className="flex h-10 w-10 items-center justify-center rounded-2xl text-white shadow-sm transition group-hover:scale-105"
+                  style={{ backgroundColor: activeColor.primary }}
+                >
+                  <ModIcon className="h-5 w-5" />
                 </div>
-                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                  {mod.desc}
-                </p>
-              </div>
+                <h4 className="mt-2.5 font-bold text-xs text-slate-800 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition truncate w-full">
+                  {mod.title}
+                </h4>
+              </button>
             );
           })}
         </div>

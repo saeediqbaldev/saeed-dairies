@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import {
+  Farm,
   Animal,
   MilkRecord,
   HealthRecord,
@@ -14,6 +15,7 @@ import {
   AnimalScore,
   NotificationItem,
   ActivityLogItem,
+  PendingUpdateApproval,
 } from '../types';
 import {
   INITIAL_ANIMALS,
@@ -30,7 +32,43 @@ import {
   INITIAL_ACTIVITY_LOGS,
 } from './mockData';
 
+export const INITIAL_FARMS: Farm[] = [
+  {
+    id: 'farm-1',
+    name: 'Saeed Dairies - Main Herd (Kasur)',
+    code: 'SD-KSR',
+    location: 'Kasur-Raiwind Road, Punjab',
+    totalAcres: 50.0,
+    managerName: 'Saeed Iqbal',
+    contactPhone: '+92 300 1234567',
+    isPrimary: true,
+  },
+  {
+    id: 'farm-2',
+    name: 'Saeed Dairies - Okara Breeding Facility',
+    code: 'SD-OKR',
+    location: 'Okara Bypass, Punjab',
+    totalAcres: 35.0,
+    managerName: 'Dr. Tariq Mehmood',
+    contactPhone: '+92 301 7654321',
+  },
+  {
+    id: 'farm-3',
+    name: 'Saeed Dairies - Sahiwal Fodder & Silage Unit',
+    code: 'SD-SHW',
+    location: 'Harappa Road, Sahiwal',
+    totalAcres: 60.0,
+    managerName: 'Zeeshan Ali',
+    contactPhone: '+92 302 9876543',
+  },
+];
+
 interface DataContextType {
+  farms: Farm[];
+  activeFarmId: string;
+  setActiveFarmId: (id: string) => void;
+  addFarm: (farm: Omit<Farm, 'id'>) => void;
+
   animals: Animal[];
   milkRecords: MilkRecord[];
   healthRecords: HealthRecord[];
@@ -43,6 +81,7 @@ interface DataContextType {
   scores: AnimalScore[];
   notifications: NotificationItem[];
   activities: ActivityLogItem[];
+  pendingApprovals: PendingUpdateApproval[];
 
   // Mutations
   addAnimal: (animal: Omit<Animal, 'id' | 'createdAt'>) => void;
@@ -85,9 +124,14 @@ interface DataContextType {
   updateAnimalScore: (id: string, score: Partial<AnimalScore>) => void;
   deleteAnimalScore: (id: string) => void;
 
+  // Update Approvals Workflow
+  requestUpdateApproval: (req: Omit<PendingUpdateApproval, 'id' | 'requestedAt' | 'status'>) => void;
+  approveUpdateRequest: (requestId: string, reviewedBy: string) => void;
+  rejectUpdateRequest: (requestId: string, reviewedBy: string, reason?: string) => void;
+
   markNotificationAsRead: (id: string) => void;
   markAllNotificationsAsRead: () => void;
-  logActivity: (action: ActivityLogItem['action'], module: string, description: string) => void;
+  logActivity: (action: ActivityLogItem['action'], module: string, description: string, userContext?: { id?: string; name?: string; role?: string }) => void;
   
   // Universal 100% Farm Backup & Restore
   restoreFullFarmData: (backupPayload: any) => void;
@@ -97,6 +141,9 @@ interface DataContextType {
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
+  const [farms, setFarms] = useState<Farm[]>(INITIAL_FARMS);
+  const [activeFarmId, setActiveFarmId] = useState<string>('all');
+
   const [animals, setAnimals] = useState<Animal[]>(INITIAL_ANIMALS);
   const [milkRecords, setMilkRecords] = useState<MilkRecord[]>(INITIAL_MILK_RECORDS);
   const [healthRecords, setHealthRecords] = useState<HealthRecord[]>(INITIAL_HEALTH_RECORDS);
@@ -109,6 +156,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [scores, setScores] = useState<AnimalScore[]>(INITIAL_ANIMAL_SCORES);
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [activities, setActivities] = useState<ActivityLogItem[]>(INITIAL_ACTIVITY_LOGS);
+  const [pendingApprovals, setPendingApprovals] = useState<PendingUpdateApproval[]>([]);
 
   // Load from localStorage if present
   useEffect(() => {
@@ -117,6 +165,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const item = localStorage.getItem(`saeed_data_${key}`);
         if (item) setter(JSON.parse(item));
       };
+      load('farms', setFarms);
       load('animals', setAnimals);
       load('milk', setMilkRecords);
       load('health', setHealthRecords);
@@ -129,6 +178,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       load('scores', setScores);
       load('notifications', setNotifications);
       load('activities', setActivities);
+      load('approvals', setPendingApprovals);
     } catch (e) {
       console.error('Error loading saved farm data', e);
     }
@@ -142,19 +192,36 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const addFarm = (farmData: Omit<Farm, 'id'>) => {
+    const newFarm: Farm = {
+      ...farmData,
+      id: `farm-${Date.now()}`,
+    };
+    setFarms(prev => {
+      const updated = [...prev, newFarm];
+      saveToStorage('farms', updated);
+      return updated;
+    });
+    logActivity('CREATE', 'Multi-Farm', `Added new farm facility: ${newFarm.name}`);
+  };
+
   const logActivity = (
     action: ActivityLogItem['action'],
     module: string,
-    description: string
+    description: string,
+    userContext?: { id?: string; name?: string; role?: string }
   ) => {
     const newLog: ActivityLogItem = {
       id: `act-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       action,
       module,
+      entityType: module,
       description,
-      userName: 'Saeeddev',
-      userRole: 'Farm Owner & Super Admin',
+      userId: userContext?.id,
+      userName: userContext?.name || 'Saeeddev',
+      userRole: userContext?.role || 'Super Admin',
       timestamp: new Date().toISOString(),
+      farmId: activeFarmId !== 'all' ? activeFarmId : undefined,
     };
     setActivities(prev => {
       const updated = [newLog, ...prev];
@@ -168,6 +235,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const newAnimal: Animal = {
       ...animalData,
       id: `sd-${Date.now().toString().slice(-4)}`,
+      farmId: animalData.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
       createdAt: new Date().toISOString().slice(0, 10),
     };
     setAnimals(prev => {
@@ -202,6 +270,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const newRec: MilkRecord = {
       ...rec,
       id: `milk-${Date.now()}`,
+      farmId: rec.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
       createdAt: new Date().toISOString(),
     };
     setMilkRecords(prev => {
@@ -236,6 +305,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const newRec: HealthRecord = {
       ...rec,
       id: `hlth-${Date.now()}`,
+      farmId: rec.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
       createdAt: new Date().toISOString(),
     };
     setHealthRecords(prev => {
@@ -285,6 +355,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const newRec: BreedingRecord = {
       ...rec,
       id: `brd-${Date.now()}`,
+      farmId: rec.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
       createdAt: new Date().toISOString(),
     };
     setBreedingRecords(prev => {
@@ -317,6 +388,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const newRation: FeedRation = {
       ...ration,
       id: `rat-${Date.now()}`,
+      farmId: ration.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
       createdAt: new Date().toISOString().slice(0, 10),
     };
     setFeedRations(prev => {
@@ -349,6 +421,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const newTx: FinancialTransaction = {
       ...tx,
       id: `txn-${Date.now()}`,
+      farmId: tx.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
       createdAt: new Date().toISOString(),
     };
     setTransactions(prev => {
@@ -381,6 +454,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const newEmp: Employee = {
       ...emp,
       id: `emp-${Date.now()}`,
+      farmId: emp.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
       createdAt: new Date().toISOString().slice(0, 10),
     };
     setEmployees(prev => {
@@ -413,6 +487,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const newItem: InventoryItem = {
       ...item,
       id: `inv-${Date.now()}`,
+      farmId: item.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
       createdAt: new Date().toISOString().slice(0, 10),
     };
     setInventory(prev => {
@@ -445,6 +520,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const newField: CropField = {
       ...field,
       id: `crp-${Date.now()}`,
+      farmId: field.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
       createdAt: new Date().toISOString().slice(0, 10),
     };
     setCrops(prev => {
@@ -477,6 +553,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const newScore: AnimalScore = {
       ...score,
       id: `scr-${Date.now()}`,
+      farmId: score.farmId || (activeFarmId !== 'all' ? activeFarmId : 'farm-1'),
       createdAt: new Date().toISOString(),
     };
     setScores(prev => {
@@ -505,6 +582,107 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  // --- Update Approvals Workflow ---
+  const requestUpdateApproval = (req: Omit<PendingUpdateApproval, 'id' | 'requestedAt' | 'status'>) => {
+    const newReq: PendingUpdateApproval = {
+      ...req,
+      id: `appr-${Date.now()}`,
+      requestedAt: new Date().toISOString(),
+      status: 'PENDING',
+    };
+    setPendingApprovals(prev => {
+      const updated = [newReq, ...prev];
+      saveToStorage('approvals', updated);
+      return updated;
+    });
+
+    const notif: NotificationItem = {
+      id: `notif-appr-${Date.now()}`,
+      title: `Update Approval: ${req.entityTitle}`,
+      titleUrdu: `تبدیلی کی منظوری کی درخواست: ${req.entityTitle}`,
+      titlePashto: `د بدلون تصویب غوښتنه: ${req.entityTitle}`,
+      message: `${req.requestedByUserName} (${req.requestedByUserRole}) submitted an edit request on ${req.entityType}.`,
+      type: 'System',
+      severity: 'warning',
+      isRead: false,
+      module: 'System',
+      createdAt: new Date().toISOString(),
+    };
+    setNotifications(prev => [notif, ...prev]);
+  };
+
+  const approveUpdateRequest = (requestId: string, reviewedBy: string) => {
+    const req = pendingApprovals.find(p => p.id === requestId);
+    if (!req) return;
+
+    // Apply proposed updates to target entity
+    switch (req.entityType.toLowerCase()) {
+      case 'animal':
+      case 'herd':
+        updateAnimal(req.entityId, req.proposedChanges);
+        break;
+      case 'milk':
+        updateMilkRecord(req.entityId, req.proposedChanges);
+        break;
+      case 'health':
+        updateHealthRecord(req.entityId, req.proposedChanges);
+        break;
+      case 'breeding':
+        updateBreedingRecord(req.entityId, req.proposedChanges);
+        break;
+      case 'feed':
+        updateFeedRation(req.entityId, req.proposedChanges);
+        break;
+      case 'finance':
+        updateTransaction(req.entityId, req.proposedChanges);
+        break;
+      case 'employee':
+        updateEmployee(req.entityId, req.proposedChanges);
+        break;
+      case 'inventory':
+        updateInventoryItem(req.entityId, req.proposedChanges);
+        break;
+      case 'crop':
+        updateCropField(req.entityId, req.proposedChanges);
+        break;
+      case 'score':
+        updateAnimalScore(req.entityId, req.proposedChanges);
+        break;
+    }
+
+    setPendingApprovals(prev => {
+      const updated = prev.map(p =>
+        p.id === requestId
+          ? { ...p, status: 'APPROVED' as const, reviewedBy, reviewedAt: new Date().toISOString() }
+          : p
+      );
+      saveToStorage('approvals', updated);
+      return updated;
+    });
+
+    logActivity('UPDATE', 'Approvals', `Approved update on ${req.entityTitle} by ${reviewedBy}`);
+  };
+
+  const rejectUpdateRequest = (requestId: string, reviewedBy: string, reason?: string) => {
+    setPendingApprovals(prev => {
+      const updated = prev.map(p =>
+        p.id === requestId
+          ? {
+              ...p,
+              status: 'REJECTED' as const,
+              reviewedBy,
+              reviewedAt: new Date().toISOString(),
+              rejectionReason: reason || 'Changes declined by farm leadership.',
+            }
+          : p
+      );
+      saveToStorage('approvals', updated);
+      return updated;
+    });
+
+    logActivity('UPDATE', 'Approvals', `Rejected update request #${requestId} by ${reviewedBy}`);
+  };
+
   // --- Notifications ---
   const markNotificationAsRead = (id: string) => {
     setNotifications(prev => {
@@ -525,6 +703,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   // --- Universal 100% Backup & Restore ---
   const getAllFarmDataSnapshot = () => {
     return {
+      farms,
       animals,
       milkRecords,
       healthRecords,
@@ -537,12 +716,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       scores,
       notifications,
       activities,
+      pendingApprovals,
     };
   };
 
   const restoreFullFarmData = (payload: any) => {
     if (!payload || typeof payload !== 'object') return;
 
+    if (Array.isArray(payload.farms)) {
+      setFarms(payload.farms);
+      saveToStorage('farms', payload.farms);
+    }
     if (Array.isArray(payload.animals)) {
       setAnimals(payload.animals);
       saveToStorage('animals', payload.animals);
@@ -598,6 +782,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   return (
     <DataContext.Provider
       value={{
+        farms,
+        activeFarmId,
+        setActiveFarmId,
+        addFarm,
+
         animals,
         milkRecords,
         healthRecords,
@@ -610,6 +799,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         scores,
         notifications,
         activities,
+        pendingApprovals,
 
         addAnimal,
         updateAnimal,
@@ -650,6 +840,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         addAnimalScore,
         updateAnimalScore,
         deleteAnimalScore,
+
+        requestUpdateApproval,
+        approveUpdateRequest,
+        rejectUpdateRequest,
 
         markNotificationAsRead,
         markAllNotificationsAsRead,

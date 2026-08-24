@@ -1,47 +1,88 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Bell,
   Sun,
   Moon,
   Globe,
-  Palette,
   User as UserIcon,
   LogOut,
   Shield,
   CheckCircle2,
   Menu,
-  Database,
+  Building2,
+  ChevronDown,
+  ShieldAlert,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useTheme } from '@/lib/theme/context';
 import { useAuth } from '@/lib/auth/context';
 import { useData } from '@/lib/data/context';
 import { Language } from '@/lib/i18n/types';
+import { Logo } from '../common/Logo';
 
 interface HeaderProps {
   onOpenNotifications: () => void;
-  onOpenThemeModal: () => void;
+  onOpenProfileModal: () => void;
   onOpenAuthModal: () => void;
-  onOpenBackupModal?: () => void;
+  onOpenApprovalsModal: () => void;
 }
 
 export function Header({
   onOpenNotifications,
-  onOpenThemeModal,
+  onOpenProfileModal,
   onOpenAuthModal,
-  onOpenBackupModal,
+  onOpenApprovalsModal,
 }: HeaderProps) {
   const { t, language, setLanguage } = useI18n();
   const { mode, setMode, activeColor, toggleSidebar } = useTheme();
-  const { currentUser, logout, isAuthenticated } = useAuth();
-  const { notifications } = useData();
+  const { currentUser, logout, isAuthenticated, isAdminOrChief } = useAuth();
+  const { notifications, farms, activeFarmId, setActiveFarmId, pendingApprovals } = useData();
 
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [farmMenuOpen, setFarmMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
+  const langRef = useRef<HTMLDivElement>(null);
+  const farmRef = useRef<HTMLDivElement>(null);
+  const userRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdowns on outside click & ESC
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (langRef.current && !langRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+      if (farmRef.current && !farmRef.current.contains(e.target as Node)) {
+        setFarmMenuOpen(false);
+      }
+      if (userRef.current && !userRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLangMenuOpen(false);
+        setFarmMenuOpen(false);
+        setUserMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
   const unreadCount = notifications.filter(n => !n.isRead).length;
+  const pendingCount = pendingApprovals.filter(p => p.status === 'PENDING').length;
+
+  const currentFarm = farms.find(f => f.id === activeFarmId);
 
   const languages: { code: Language; label: string; native: string; flag: string }[] = [
     { code: 'en', label: 'English', native: 'English', flag: '🇬🇧' },
@@ -50,59 +91,105 @@ export function Header({
   ];
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-border bg-white/90 px-4 backdrop-blur-md dark:bg-slate-900/90 sm:px-6">
-      {/* Left: Sidebar Toggle & Farm Brand on Mobile */}
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-border bg-white/95 px-4 backdrop-blur-md dark:bg-slate-900/95 sm:px-6">
+      {/* Left: Sidebar Toggle & Modern Brand Logo */}
       <div className="flex items-center gap-3">
         <button
           onClick={toggleSidebar}
-          className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
-          title="Toggle Navigation"
+          className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden transition"
+          title="Toggle Navigation Menu"
         >
           <Menu className="h-5 w-5" />
         </button>
 
-        <div className="flex items-center gap-2.5">
-          <div
-            className="flex h-9 w-9 items-center justify-center rounded-xl font-bold text-white shadow-md shadow-emerald-500/20"
-            style={{ backgroundColor: activeColor.primary }}
+        <div className="flex items-center gap-2">
+          <Logo size={36} showText={true} />
+        </div>
+      </div>
+
+      {/* Center: Multi-Farm Switcher */}
+      <div className="hidden md:flex items-center" ref={farmRef}>
+        <div className="relative">
+          <button
+            onClick={() => setFarmMenuOpen(!farmMenuOpen)}
+            className="flex items-center gap-2 rounded-xl border border-border bg-slate-50/80 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-800 transition shadow-sm"
           >
-            <span className="text-base tracking-tighter">SD</span>
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-slate-900 dark:text-white tracking-tight sm:text-lg">
-                {t.common.appName}
-              </span>
-              <span className="hidden rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 sm:inline-block">
-                PRO 2026
-              </span>
+            <Building2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <span className="max-w-[180px] truncate">
+              {activeFarmId === 'all' ? 'All Farm Facilities' : currentFarm?.name || 'Kasur Main Farm'}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+          </button>
+
+          {farmMenuOpen && (
+            <div className="absolute left-0 mt-2 w-64 rounded-2xl border border-border bg-white p-2 shadow-2xl dark:bg-slate-900 z-50 animate-in fade-in zoom-in-95">
+              <p className="px-2.5 py-1.5 text-[10px] font-bold uppercase text-slate-400 tracking-wider">
+                Select Active Farm
+              </p>
+              <button
+                onClick={() => {
+                  setActiveFarmId('all');
+                  setFarmMenuOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                  activeFarmId === 'all'
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold'
+                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`}
+              >
+                <span>🌍 All Facilities (Aggregated)</span>
+                {activeFarmId === 'all' && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
+              </button>
+
+              {farms.map(f => (
+                <button
+                  key={f.id}
+                  onClick={() => {
+                    setActiveFarmId(f.id);
+                    setFarmMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    activeFarmId === f.id
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold'
+                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="text-left truncate pr-2">
+                    <p className="truncate">{f.name}</p>
+                    <p className="text-[10px] text-slate-400 font-normal">{f.totalAcres} Acres • {f.location.split(',')[0]}</p>
+                  </div>
+                  {activeFarmId === f.id && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />}
+                </button>
+              ))}
             </div>
-            <p className="hidden text-[11px] text-slate-500 dark:text-slate-400 md:block">
-              {t.common.tagline}
-            </p>
-          </div>
+          )}
         </div>
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-2 sm:gap-2.5">
-        {/* Universal 100% Database Backup & Restore Trigger */}
-        {onOpenBackupModal && (
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* Pending Update Approvals (Admin/Chief only) */}
+        {isAdminOrChief && (
           <button
-            onClick={onOpenBackupModal}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition"
-            title="Export 100% Backup or Restore Database"
+            onClick={onOpenApprovalsModal}
+            className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-slate-50 text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition"
+            title="Pending Update Approvals"
           >
-            <Database className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            <span className="hidden md:inline">Backup & Restore</span>
+            <ShieldAlert className="h-4 w-4 text-amber-500" />
+            {pendingCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white shadow-sm ring-2 ring-white dark:ring-slate-900 animate-pulse">
+                {pendingCount}
+              </span>
+            )}
           </button>
         )}
 
         {/* Language Switcher */}
-        <div className="relative">
+        <div className="relative" ref={langRef}>
           <button
             onClick={() => setLangMenuOpen(!langMenuOpen)}
-            className="flex items-center gap-1.5 rounded-lg border border-border bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition"
+            className="flex h-9 items-center gap-1 rounded-xl border border-border bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition"
+            title="Language"
           >
             <Globe className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             <span className="hidden sm:inline">
@@ -112,16 +199,16 @@ export function Header({
 
           {langMenuOpen && (
             <div
-              className="absolute right-0 mt-2 w-36 rounded-xl border border-border bg-white p-1.5 shadow-xl dark:bg-slate-900 z-50 animate-in fade-in zoom-in-95"
+              className="absolute right-0 mt-2 w-36 rounded-2xl border border-border bg-white p-1.5 shadow-2xl dark:bg-slate-900 z-50 animate-in fade-in zoom-in-95"
               onClick={() => setLangMenuOpen(false)}
             >
               {languages.map(l => (
                 <button
                   key={l.code}
                   onClick={() => setLanguage(l.code)}
-                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+                  className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium transition ${
                     language === l.code
-                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 font-semibold'
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 font-bold'
                       : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
                   }`}
                 >
@@ -136,19 +223,10 @@ export function Header({
           )}
         </div>
 
-        {/* Theme & Palette Customizer */}
-        <button
-          onClick={onOpenThemeModal}
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-slate-50 text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition"
-          title={t.common.theme}
-        >
-          <Palette className="h-4 w-4" style={{ color: activeColor.primary }} />
-        </button>
-
         {/* Dark / Light Mode Toggle */}
         <button
           onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-slate-50 text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-slate-50 text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition"
           title={mode === 'dark' ? t.common.lightMode : t.common.darkMode}
         >
           {mode === 'dark' ? (
@@ -158,10 +236,10 @@ export function Header({
           )}
         </button>
 
-        {/* Notifications & Activity Stream Trigger */}
+        {/* Notifications Trigger */}
         <button
           onClick={onOpenNotifications}
-          className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-slate-50 text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition"
+          className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-slate-50 text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition"
           title={t.common.notifications}
         >
           <Bell className="h-4 w-4 text-slate-700 dark:text-slate-200" />
@@ -172,22 +250,22 @@ export function Header({
           )}
         </button>
 
-        {/* User Account / Login Button */}
-        <div className="relative">
+        {/* User Profile & Account Menu */}
+        <div className="relative" ref={userRef}>
           {isAuthenticated && currentUser ? (
             <button
               onClick={() => setUserMenuOpen(!userMenuOpen)}
-              className="flex items-center gap-2 rounded-lg border border-border bg-slate-50 p-1.5 pr-2.5 text-xs font-medium hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 transition"
+              className="flex items-center gap-2 rounded-xl border border-border bg-slate-50 p-1.5 pr-2.5 text-xs font-medium hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 transition"
             >
               <div
-                className="flex h-6 w-6 items-center justify-center rounded-md font-bold text-white text-[11px]"
+                className="flex h-6 w-6 items-center justify-center rounded-lg font-bold text-white text-[11px] shadow-sm"
                 style={{ backgroundColor: activeColor.primary }}
               >
                 {currentUser.fullName.charAt(0)}
               </div>
               <div className="hidden text-left sm:block">
-                <p className="font-semibold text-slate-800 dark:text-slate-100 leading-tight">
-                  {currentUser.username}
+                <p className="font-bold text-slate-800 dark:text-slate-100 leading-tight">
+                  {currentUser.fullName.split(' ')[0]}
                 </p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-none">
                   {currentUser.role.split(' ')[0]}
@@ -197,7 +275,7 @@ export function Header({
           ) : (
             <button
               onClick={onOpenAuthModal}
-              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition"
+              className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition"
               style={{ backgroundColor: activeColor.primary }}
             >
               <UserIcon className="h-3.5 w-3.5" />
@@ -207,31 +285,48 @@ export function Header({
 
           {userMenuOpen && currentUser && (
             <div
-              className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-white p-2 shadow-xl dark:bg-slate-900 z-50 animate-in fade-in zoom-in-95"
-              onClick={() => setUserMenuOpen(false)}
+              className="absolute right-0 mt-2 w-56 rounded-2xl border border-border bg-white p-2 shadow-2xl dark:bg-slate-900 z-50 animate-in fade-in zoom-in-95"
             >
               <div className="border-b border-border px-3 py-2">
-                <p className="font-bold text-sm text-slate-900 dark:text-white">
+                <p className="font-bold text-sm text-slate-900 dark:text-white truncate">
                   {currentUser.fullName}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">@{currentUser.username}</p>
-                <div className="mt-1 flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">@{currentUser.username}</p>
+                <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                   <Shield className="h-3 w-3" />
                   <span>{currentUser.role}</span>
                 </div>
               </div>
 
-              <div className="py-1">
+              <div className="py-1 space-y-0.5">
                 <button
-                  onClick={onOpenAuthModal}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    onOpenProfileModal();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 transition"
                 >
-                  <UserIcon className="h-3.5 w-3.5" />
-                  <span>Switch User / Accounts</span>
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Profile & Settings</span>
                 </button>
+
                 <button
-                  onClick={logout}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    onOpenAuthModal();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 transition"
+                >
+                  <UserIcon className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Switch Account</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    logout();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30 transition"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>{t.common.logout}</span>

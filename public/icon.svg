@@ -1,0 +1,27 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sdGrad512" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stopColor="#0B8D74" />
+      <stop offset="100%" stopColor="#044E40" />
+    </linearGradient>
+    <linearGradient id="sdSkyGrad512" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stopColor="#38BDF8" />
+      <stop offset="100%" stopColor="#0284C7" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background Card -->
+  <rect width="512" height="512" rx="128" fill="url(#sdGrad512)" />
+
+  <!-- Eco Leaf Arc -->
+  <path d="M405 128C405 128 384 256 256 256C128 256 107 384 107 384C107 384 235 384 299 320C363 256 405 128 405 128Z" fill="white" fill-opacity="0.15" />
+
+  <!-- White Outer Drop -->
+  <path d="M256 138C256 138 170 250 170 310C170 357.496 208.503 396 256 396C303.496 396 342 357.496 342 310C342 250 256 138 256 138Z" fill="white" />
+
+  <!-- Sky Blue Core Drop -->
+  <path d="M256 235C256 235 202 304 202 336C202 365.823 226.177 390 256 390C285.823 390 310 365.823 310 336C310 304 256 235 256 235Z" fill="url(#sdSkyGrad512)" />
+
+  <!-- Highlight Dot -->
+  <circle cx="235" cy="288" r="16" fill="white" fill-opacity="0.8" />
+</svg>

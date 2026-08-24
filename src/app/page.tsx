@@ -4,9 +4,10 @@ import React, { useState, useEffect } from 'react';
 import { Header } from '@/components/layout/Header';
 import { Sidebar, ActiveModuleId } from '@/components/layout/Sidebar';
 import { NotificationDrawer } from '@/components/layout/NotificationDrawer';
-import { ThemeCustomizerModal } from '@/components/common/ThemeCustomizerModal';
 import { AuthModal } from '@/components/common/AuthModal';
-import { BackupRestoreModal } from '@/components/common/BackupRestoreModal';
+import { ProfileSettingsModal } from '@/components/common/ProfileSettingsModal';
+import { ApprovalRequestsModal } from '@/components/common/ApprovalRequestsModal';
+import { PWAInstallToast } from '@/components/common/PWAInstallToast';
 
 import { DashboardModule } from '@/components/modules/DashboardModule';
 import { HerdModule } from '@/components/modules/HerdModule';
@@ -28,13 +29,13 @@ import { ShieldAlert, Lock } from 'lucide-react';
 
 export default function Home() {
   const { t, isRtl } = useI18n();
-  const { hasAccess, currentUser } = useAuth();
+  const { hasAccess, currentUser, isAdminOrChief } = useAuth();
 
   const [activeModule, setActiveModule] = useState<ActiveModuleId>('dashboard');
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
+  const [isApprovalsModalOpen, setIsApprovalsModalOpen] = useState(false);
 
   // Register PWA service worker on mount
   useEffect(() => {
@@ -50,9 +51,7 @@ export default function Home() {
   const checkPermission = (modId: ActiveModuleId): boolean => {
     if (modId === 'dashboard') return true;
     if (modId === 'userManagement') {
-      return (
-        currentUser?.username === 'Saeeddev' || currentUser?.role === 'Farm Manager'
-      );
+      return isAdminOrChief;
     }
 
     const map: Record<string, any> = {
@@ -148,9 +147,9 @@ export default function Home() {
         {/* Top Header */}
         <Header
           onOpenNotifications={() => setIsNotificationsOpen(true)}
-          onOpenThemeModal={() => setIsThemeModalOpen(true)}
+          onOpenProfileModal={() => setIsProfileModalOpen(true)}
           onOpenAuthModal={() => setIsAuthModalOpen(true)}
-          onOpenBackupModal={() => setIsBackupModalOpen(true)}
+          onOpenApprovalsModal={() => setIsApprovalsModalOpen(true)}
         />
 
         {/* Dynamic Page Workspace */}
@@ -159,7 +158,7 @@ export default function Home() {
         </main>
       </div>
 
-      {/* Slide-over Drawers and Modals */}
+      {/* Slide-over Drawers and Modals with Universal ESC & Outside-Click Listeners */}
       <NotificationDrawer
         isOpen={isNotificationsOpen}
         onClose={() => setIsNotificationsOpen(false)}
@@ -169,9 +168,9 @@ export default function Home() {
         }}
       />
 
-      <ThemeCustomizerModal
-        isOpen={isThemeModalOpen}
-        onClose={() => setIsThemeModalOpen(false)}
+      <ProfileSettingsModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
       />
 
       <AuthModal
@@ -179,10 +178,13 @@ export default function Home() {
         onClose={() => setIsAuthModalOpen(false)}
       />
 
-      <BackupRestoreModal
-        isOpen={isBackupModalOpen}
-        onClose={() => setIsBackupModalOpen(false)}
+      <ApprovalRequestsModal
+        isOpen={isApprovalsModalOpen}
+        onClose={() => setIsApprovalsModalOpen(false)}
       />
+
+      {/* PWA Floating Install Banner at bottom center */}
+      <PWAInstallToast />
     </div>
   );
 }

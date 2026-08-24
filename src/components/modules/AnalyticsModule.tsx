@@ -45,6 +45,7 @@ import { ViewToggle, ViewMode } from '../common/ViewToggle';
 import { DateRangePicker } from '../common/DateRangePicker';
 import { ExportButtons } from '../common/ExportButtons';
 import { ExportColumn, exportToPDF } from '@/lib/export';
+import { CustomChartTooltip } from '../common/CustomChartTooltip';
 
 type ChartType = 'bar' | 'area' | 'line';
 
@@ -120,73 +121,131 @@ export function AnalyticsModule() {
           </div>
         </div>
 
-        {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          <ViewToggle mode={viewMode} onChange={setViewMode} />
           <DateRangePicker value={dateFilter} onChange={setDateFilter} />
-          <ExportButtons
-            title="Saeed Dairies - Farm BI Intelligence Analytics"
-            subtitle="Lactation metrics, breed cost efficiency, and monthly profitability"
-            filename="saeed_dairies_bi_analytics"
-            columns={exportColumns}
-            data={breedPerformanceData}
-          />
+          <ViewToggle mode={viewMode} onChange={setViewMode} />
           <button
             onClick={handleDownloadExecutiveReport}
-            className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-md transition hover:opacity-95"
+            className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-md transition hover:opacity-90"
             style={{ backgroundColor: activeColor.primary }}
           >
             <Download className="h-4 w-4" />
-            <span>{t.analytics.downloadReport}</span>
+            <span className="hidden sm:inline">Executive BI Report</span>
           </button>
         </div>
       </div>
 
-      {/* Minimal Stat Bar */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cost per Liter</span>
-          <p className="mt-0.5 text-xl font-black text-slate-900 dark:text-white">PKR 71.5 <span className="text-xs font-normal text-slate-400">/L</span></p>
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-border bg-white p-4 shadow-sm dark:bg-slate-900">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            Total Milk Volume
+          </span>
+          <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
+            18,450 <span className="text-sm font-semibold text-slate-400">Liters</span>
+          </h3>
+          <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+            +6.4% vs Previous Month
+          </p>
         </div>
-        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Feed Conversion (FCR)</span>
-          <p className="mt-0.5 text-xl font-black text-emerald-600">1.35 <span className="text-xs font-normal text-slate-400">kg DM/L</span></p>
+
+        <div className="rounded-2xl border border-border bg-white p-4 shadow-sm dark:bg-slate-900">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            Avg Production Cost / L
+          </span>
+          <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
+            PKR 71.40
+          </h3>
+          <p className="mt-1 text-xs text-sky-600 dark:text-sky-400 font-medium">
+            TMR Ration Optimization: -3.2%
+          </p>
         </div>
-        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600">Heat Detection</span>
-          <p className="mt-0.5 text-xl font-black text-purple-600">94%</p>
+
+        <div className="rounded-2xl border border-border bg-white p-4 shadow-sm dark:bg-slate-900">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            Average Selling Price / L
+          </span>
+          <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
+            PKR 180.00
+          </h3>
+          <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+            Net Margin: PKR 108.60/L (60.3%)
+          </p>
         </div>
-        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-sky-600">Quality Grade</span>
-          <p className="mt-0.5 text-xl font-black text-sky-600">Grade A</p>
+
+        <div className="rounded-2xl border border-border bg-white p-4 shadow-sm dark:bg-slate-900">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            Feed Conversion Efficiency
+          </span>
+          <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
+            1.42 <span className="text-sm font-semibold text-slate-400">Kg/L</span>
+          </h3>
+          <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+            Top 5% Industry Benchmark
+          </p>
         </div>
       </div>
 
-      {/* Main Content: LIST VIEW (Default) vs Visual Analytics */}
+      {/* Main Content Area */}
       {viewMode === 'list' ? (
-        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-sm dark:bg-slate-900">
+        /* List View by Default: Breed Performance Analytics Table */
+        <div className="rounded-2xl border border-border bg-white shadow-sm overflow-hidden dark:bg-slate-900">
+          <div className="flex items-center justify-between border-b border-border p-4">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Breed Profitability & Yield Index (Detailed Breakdown)
+              </h3>
+              <p className="text-xs text-slate-400">
+                Comparing liquid milk output, butterfat premium, and feed cost per liter
+              </p>
+            </div>
+            <ExportButtons
+              title="Breed Profitability & Performance Ledger"
+              filename="breed_performance_analytics"
+              columns={exportColumns}
+              data={breedPerformanceData}
+            />
+          </div>
+
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
-              <thead className="border-b border-border bg-slate-50 text-[11px] font-bold text-slate-700 uppercase tracking-wider dark:bg-slate-800 dark:text-slate-300">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border bg-slate-50 font-bold text-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
                 <tr>
-                  <th className="px-4 py-3">Breed / Species Group</th>
-                  <th className="px-4 py-3">Daily Yield (L)</th>
+                  <th className="px-4 py-3">Breed / Genetics</th>
+                  <th className="px-4 py-3">Avg Daily Milk (L)</th>
                   <th className="px-4 py-3">Butterfat %</th>
-                  <th className="px-4 py-3">Cost of Production</th>
-                  <th className="px-4 py-3">Profit Margin / Liter</th>
-                  <th className="px-4 py-3">Strategic Role</th>
+                  <th className="px-4 py-3">Cost / Liter (PKR)</th>
+                  <th className="px-4 py-3">Net Profit / Liter (PKR)</th>
+                  <th className="px-4 py-3">Production Margin %</th>
+                  <th className="px-4 py-3">Strategic Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {breedPerformanceData.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
+                {breedPerformanceData.map(row => (
+                  <tr
+                    key={row.breed}
+                    className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition"
+                  >
                     <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">
                       {row.breed}
                     </td>
-                    <td className="px-4 py-3 font-bold text-emerald-600">{row.avgYield} Liters</td>
-                    <td className="px-4 py-3 font-bold text-sky-600">{row.fat}%</td>
-                    <td className="px-4 py-3">PKR {row.costPerL} / L</td>
-                    <td className="px-4 py-3 font-bold text-emerald-600">PKR {row.profitPerL} / L</td>
+                    <td className="px-4 py-3 font-mono font-bold text-sky-600 dark:text-sky-400">
+                      {row.avgYield} L
+                    </td>
+                    <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">
+                      {row.fat}%
+                    </td>
+                    <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400">
+                      PKR {row.costPerL}
+                    </td>
+                    <td className="px-4 py-3 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      PKR {row.profitPerL}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        {(((180 - row.costPerL) / 180) * 100).toFixed(1)}%
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-slate-500">
                       {row.avgYield > 30 ? 'High Liquid Milk Bulk' : 'Premium Butterfat Tier'}
                     </td>
@@ -256,14 +315,7 @@ export function AnalyticsModule() {
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                     <XAxis dataKey="breed" tick={{ fontSize: 9 }} />
                     <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0f172a',
-                        borderRadius: '12px',
-                        color: '#fff',
-                        fontSize: '12px',
-                      }}
-                    />
+                    <Tooltip content={<CustomChartTooltip />} />
                     <Legend wrapperStyle={{ fontSize: '11px' }} />
                     <Bar dataKey="avgYield" fill="#0B8D74" name="Yield (L/Day)" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="fat" fill="#38BDF8" name="Butterfat %" radius={[4, 4, 0, 0]} />
@@ -283,14 +335,7 @@ export function AnalyticsModule() {
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                     <XAxis dataKey="breed" tick={{ fontSize: 9 }} />
                     <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0f172a',
-                        borderRadius: '12px',
-                        color: '#fff',
-                        fontSize: '12px',
-                      }}
-                    />
+                    <Tooltip content={<CustomChartTooltip />} />
                     <Legend wrapperStyle={{ fontSize: '11px' }} />
                     <Area type="monotone" dataKey="avgYield" stroke="#0B8D74" fill="url(#colorBreedYield)" name="Yield (L/Day)" />
                     <Area type="monotone" dataKey="fat" stroke="#38BDF8" fill="url(#colorBreedFat)" name="Butterfat %" />
@@ -300,36 +345,29 @@ export function AnalyticsModule() {
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                     <XAxis dataKey="breed" tick={{ fontSize: 9 }} />
                     <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0f172a',
-                        borderRadius: '12px',
-                        color: '#fff',
-                        fontSize: '12px',
-                      }}
-                    />
+                    <Tooltip content={<CustomChartTooltip />} />
                     <Legend wrapperStyle={{ fontSize: '11px' }} />
-                    <Line type="monotone" dataKey="avgYield" stroke="#0B8D74" strokeWidth={3} dot={{ r: 4 }} name="Yield (L/Day)" />
-                    <Line type="monotone" dataKey="fat" stroke="#38BDF8" strokeWidth={3} dot={{ r: 4 }} name="Butterfat %" />
+                    <Line type="monotone" dataKey="avgYield" stroke="#0B8D74" strokeWidth={3} name="Yield (L/Day)" />
+                    <Line type="monotone" dataKey="fat" stroke="#38BDF8" strokeWidth={2} name="Butterfat %" />
                   </LineChart>
                 )}
               </ResponsiveContainer>
             </div>
           </div>
 
-          {/* Efficiency Radar Chart with Multi-Type Switcher */}
+          {/* Operational Efficiency Radar / Bar / Area with Multi-Type Switcher */}
           <div className="rounded-2xl border border-border bg-white p-5 shadow-sm dark:bg-slate-900">
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Farm Operational Efficiency Radar (100 Index)
+                  Farm Operational Efficiency Index
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Production, nutrition and health metrics
+                  100-point performance score across core departments
                 </p>
               </div>
 
-              {/* Radar Type Switcher */}
+              {/* Chart Switcher Icons */}
               <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
                 <button
                   onClick={() => setRadarChartType('radar')}
@@ -340,11 +378,11 @@ export function AnalyticsModule() {
                       : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                   }`}
                 >
-                  <span className="font-bold text-xs">🕸</span>
+                  <Sparkles className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => setRadarChartType('bar')}
-                  title="Horizontal Bars"
+                  title="Horizontal Bar"
                   className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
                     radarChartType === 'bar'
                       ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
@@ -355,7 +393,7 @@ export function AnalyticsModule() {
                 </button>
                 <button
                   onClick={() => setRadarChartType('area')}
-                  title="Area Trend"
+                  title="Area Trajectory"
                   className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs transition ${
                     radarChartType === 'area'
                       ? 'bg-white shadow-sm text-emerald-600 dark:bg-slate-700 dark:text-emerald-400 font-bold'
@@ -367,58 +405,37 @@ export function AnalyticsModule() {
               </div>
             </div>
 
-            <div className="mt-4 h-64 w-full flex items-center justify-center">
+            <div className="mt-4 flex h-64 items-center justify-center">
               <ResponsiveContainer width="100%" height="100%">
                 {radarChartType === 'radar' ? (
-                  <RadarChart data={radarEfficiencyData}>
-                    <PolarGrid stroke="#94a3b8" opacity={0.2} />
+                  <RadarChart cx="50%" cy="50%" outerRadius="75%" data={radarEfficiencyData}>
+                    <PolarGrid stroke="#cbd5e1" opacity={0.3} />
                     <PolarAngleAxis dataKey="metric" tick={{ fontSize: 10 }} />
                     <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 9 }} />
                     <Radar
-                      name="Saeed Dairies"
+                      name="Saeed Dairies Score"
                       dataKey="score"
-                      stroke={activeColor.primary}
-                      fill={activeColor.primary}
+                      stroke="#0B8D74"
+                      fill="#0B8D74"
                       fillOpacity={0.4}
                     />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0f172a',
-                        borderRadius: '12px',
-                        color: '#fff',
-                        fontSize: '12px',
-                      }}
-                    />
+                    <Tooltip content={<CustomChartTooltip valueSuffix="/100" />} />
                   </RadarChart>
                 ) : radarChartType === 'bar' ? (
-                  <BarChart data={radarEfficiencyData} layout="vertical" margin={{ top: 5, right: 20, left: 40, bottom: 5 }}>
+                  <BarChart data={radarEfficiencyData} layout="vertical" margin={{ top: 10, right: 20, left: 40, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                     <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10 }} />
-                    <YAxis type="category" dataKey="metric" tick={{ fontSize: 9 }} width={90} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0f172a',
-                        borderRadius: '12px',
-                        color: '#fff',
-                        fontSize: '12px',
-                      }}
-                    />
-                    <Bar dataKey="score" fill={activeColor.primary} name="Efficiency Score" radius={[0, 4, 4, 0]} />
+                    <YAxis type="category" dataKey="metric" tick={{ fontSize: 10 }} />
+                    <Tooltip content={<CustomChartTooltip valueSuffix="/100" />} />
+                    <Bar dataKey="score" fill="#0B8D74" name="Score / 100" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 ) : (
                   <AreaChart data={radarEfficiencyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                    <XAxis dataKey="metric" tick={{ fontSize: 8 }} />
+                    <XAxis dataKey="metric" tick={{ fontSize: 9 }} />
                     <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0f172a',
-                        borderRadius: '12px',
-                        color: '#fff',
-                        fontSize: '12px',
-                      }}
-                    />
-                    <Area type="monotone" dataKey="score" stroke={activeColor.primary} fill={activeColor.primary} fillOpacity={0.3} name="Score" />
+                    <Tooltip content={<CustomChartTooltip valueSuffix="/100" />} />
+                    <Area type="monotone" dataKey="score" stroke="#0B8D74" fill="#0B8D74" fillOpacity={0.3} name="Score" />
                   </AreaChart>
                 )}
               </ResponsiveContainer>

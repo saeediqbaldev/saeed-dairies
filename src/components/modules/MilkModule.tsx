@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Droplets,
   Plus,
@@ -14,9 +14,11 @@ import {
   ChevronLeft,
   ChevronRight,
   TrendingUp,
+  ShieldAlert,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useTheme } from '@/lib/theme/context';
+import { useAuth } from '@/lib/auth/context';
 import { useData } from '@/lib/data/context';
 import { MilkRecord, MilkShift, DateRangeFilter } from '@/lib/types';
 import { ViewToggle, ViewMode } from '../common/ViewToggle';
@@ -27,7 +29,8 @@ import { ExportColumn } from '@/lib/export';
 export function MilkModule() {
   const { t } = useI18n();
   const { activeColor } = useTheme();
-  const { milkRecords, animals, addMilkRecord, updateMilkRecord, deleteMilkRecord } = useData();
+  const { currentUser, isAdminOrChief } = useAuth();
+  const { milkRecords, animals, addMilkRecord, updateMilkRecord, deleteMilkRecord, requestUpdateApproval, activeFarmId } = useData();
 
   // List view by default
   const [viewMode, setViewMode] = useState<ViewMode>('list');
@@ -35,7 +38,7 @@ export function MilkModule() {
   const [shiftFilter, setShiftFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>({ preset: 'all' });
 
-  // Pagination for scaling to millions of entries
+  // Pagination for scaling
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
 
@@ -43,6 +46,20 @@ export function MilkModule() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [viewingRecord, setViewingRecord] = useState<MilkRecord | null>(null);
   const [editingRecord, setEditingRecord] = useState<MilkRecord | null>(null);
+  const [approvalRequestedToast, setApprovalRequestedToast] = useState(false);
+
+  // Close modals on ESC
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsAddModalOpen(false);
+        setViewingRecord(null);
+        setEditingRecord(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Form State
   const [formAnimalId, setFormAnimalId] = useState(animals[0]?.id || '');
@@ -56,15 +73,21 @@ export function MilkModule() {
   const [formOperator, setFormOperator] = useState('Muhammad Aslam');
   const [formNotes, setFormNotes] = useState('');
 
+  // Farm filtering
+  const farmMilkRecords = useMemo(() => {
+    if (activeFarmId === 'all') return milkRecords;
+    return milkRecords.filter(m => !m.farmId || m.farmId === activeFarmId);
+  }, [milkRecords, activeFarmId]);
+
   const filteredRecords = useMemo(() => {
-    return milkRecords.filter(r => {
+    return farmMilkRecords.filter(r => {
       const matchSearch =
         r.animalTag.toLowerCase().includes(searchQuery.toLowerCase()) ||
         r.operatorName.toLowerCase().includes(searchQuery.toLowerCase());
       const matchShift = shiftFilter === 'all' || r.shift === shiftFilter;
       return matchSearch && matchShift;
     });
-  }, [milkRecords, searchQuery, shiftFilter]);
+  }, [farmMilkRecords, searchQuery, shiftFilter]);
 
   const totalPages = Math.ceil(filteredRecords.length / pageSize) || 1;
   const paginatedRecords = useMemo(() => {
@@ -72,8 +95,8 @@ export function MilkModule() {
     return filteredRecords.slice(start, start + pageSize);
   }, [filteredRecords, currentPage, pageSize]);
 
-  const totalLitresToday = milkRecords.reduce((sum, r) => sum + r.yieldLiters, 0);
-  const avgFatContent = (milkRecords.reduce((sum, r) => sum + (r.fatPercentage || 0), 0) / (milkRecords.length || 1)).toFixed(1);
+  const totalLitresToday = farmMilkRecords.reduce((sum, r) => sum + r.yieldLiters, 0);
+  const avgFatContent = (farmMilkRecords.reduce((sum, r) => sum + (r.fatPercentage || 0), 0) / (farmMilkRecords.length || 1)).toFixed(1);
 
   const exportColumns: ExportColumn[] = [
     { header: 'Date', dataKey: 'date' },
@@ -106,9 +129,9 @@ export function MilkModule() {
     setFormAnimalId(rec.animalId);
     setFormShift(rec.shift);
     setFormYield(rec.yieldLiters);
-    setFormFat(rec.fatPercentage || 4.5);
-    setFormSnf(rec.snfPercentage || 8.8);
-    setFormProtein(rec.proteinPercentage || 3.3);
+    setFormFat(rec.fatPercentage || 4.6);
+    setFormSnf(rec.snfPercentage || 8.9);
+    setFormProtein(rec.proteinPercentage || 3.4);
     setFormScc(rec.somaticCellCount || 120);
     setFormTemp(rec.temperatureCelsius || 3.8);
     setFormOperator(rec.operatorName);
@@ -117,12 +140,10 @@ export function MilkModule() {
 
   const handleSaveAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    const selAnimal = animals.find(a => a.id === formAnimalId);
-    if (!selAnimal) return;
-
+    const sel = animals.find(a => a.id === formAnimalId);
     addMilkRecord({
-      animalId: selAnimal.id,
-      animalTag: selAnimal.tagNumber,
+      animalId: formAnimalId,
+      animalTag: sel?.tagNumber || 'SD-Cow',
       date: new Date().toISOString().slice(0, 10),
       shift: formShift,
       yieldLiters: Number(formYield),
@@ -141,7 +162,10 @@ export function MilkModule() {
     e.preventDefault();
     if (!editingRecord) return;
 
-    updateMilkRecord(editingRecord.id, {
+    const sel = animals.find(a => a.id === formAnimalId);
+    const updatedData = {
+      animalId: formAnimalId,
+      animalTag: sel?.tagNumber || editingRecord.animalTag,
       shift: formShift,
       yieldLiters: Number(formYield),
       fatPercentage: Number(formFat),
@@ -151,63 +175,64 @@ export function MilkModule() {
       temperatureCelsius: Number(formTemp),
       operatorName: formOperator,
       notes: formNotes,
-    });
+    };
 
-    setEditingRecord(null);
-    if (viewingRecord?.id === editingRecord.id) {
-      setViewingRecord({
-        ...viewingRecord,
-        shift: formShift,
-        yieldLiters: Number(formYield),
-        fatPercentage: Number(formFat),
-        snfPercentage: Number(formSnf),
-        proteinPercentage: Number(formProtein),
-        somaticCellCount: Number(formScc),
-        operatorName: formOperator,
-        notes: formNotes,
+    if (isAdminOrChief) {
+      updateMilkRecord(editingRecord.id, updatedData);
+      setEditingRecord(null);
+    } else {
+      requestUpdateApproval({
+        entityType: 'Milk',
+        entityId: editingRecord.id,
+        entityTitle: `Milk Yield Log: ${editingRecord.animalTag} (${formShift})`,
+        requestedByUserId: currentUser?.id || 'emp',
+        requestedByUserName: currentUser?.fullName || 'Staff Member',
+        requestedByUserRole: currentUser?.role || 'Staff',
+        proposedChanges: updatedData,
       });
-    }
-  };
-
-  const handleDelete = (id: string) => {
-    if (window.confirm('Delete this milk recording entry?')) {
-      deleteMilkRecord(id);
-      if (viewingRecord?.id === id) setViewingRecord(null);
-      if (editingRecord?.id === id) setEditingRecord(null);
+      setEditingRecord(null);
+      setApprovalRequestedToast(true);
+      setTimeout(() => setApprovalRequestedToast(false), 4000);
     }
   };
 
   return (
     <div className="space-y-5 pb-12">
-      {/* Header & Controls */}
+      {/* Toast confirmation */}
+      {approvalRequestedToast && (
+        <div className="fixed top-20 right-6 z-50 flex items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-xl text-amber-900 dark:border-amber-900/60 dark:bg-slate-900 dark:text-amber-300 animate-in slide-in-from-top-5">
+          <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0" />
+          <div>
+            <p className="font-bold text-xs">Update Request Submitted</p>
+            <p className="text-[11px] opacity-90">Milk log modifications sent to Farm Admin & Chief for sign-off.</p>
+          </div>
+        </div>
+      )}
+
+      {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm"
-              style={{ backgroundColor: activeColor.primary }}
-            >
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500 text-white shadow-sm shadow-sky-500/20">
               <Droplets className="h-5 w-5" />
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                {t.modules.milk}
+                {t.milk.title}
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {milkRecords.length} production logs recorded • Click row for lab test details
+                Shift yield recording, fat/SNF laboratory tests, and bulk milk VAT management
               </p>
             </div>
           </div>
         </div>
 
-        {/* Action Controls */}
+        {/* Controls */}
         <div className="flex flex-wrap items-center gap-2">
           <ViewToggle mode={viewMode} onChange={setViewMode} />
-          <DateRangePicker value={dateFilter} onChange={setDateFilter} />
           <ExportButtons
-            title="Saeed Dairies - Daily Milk Yield & Quality Audit"
-            subtitle="Morning, Evening & Afternoon shifts with fat % and somatic cell count"
-            filename="saeed_dairies_milk_logs"
+            title="Saeed Dairies Daily Milk Log"
+            filename="saeed_dairies_milk_records"
             columns={exportColumns}
             data={filteredRecords}
           />
@@ -217,55 +242,49 @@ export function MilkModule() {
             style={{ backgroundColor: activeColor.primary }}
           >
             <Plus className="h-4 w-4" />
-            <span>{t.milk.recordYield}</span>
+            <span>{t.milk.recordMilk}</span>
           </button>
         </div>
       </div>
 
-      {/* Minimal Stat Bar */}
+      {/* Stats Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Shift Yield</span>
-          <p className="mt-0.5 text-xl font-black text-slate-900 dark:text-white">{totalLitresToday.toFixed(1)} L</p>
+        <div className="rounded-2xl border border-border bg-white p-4 shadow-sm dark:bg-slate-900">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Recorded Yield</span>
+          <h3 className="mt-1 text-2xl font-black text-slate-900 dark:text-white">{totalLitresToday.toFixed(1)} L</h3>
         </div>
-        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Average Butterfat</span>
-          <p className="mt-0.5 text-xl font-black text-emerald-600">{avgFatContent}%</p>
+        <div className="rounded-2xl border border-border bg-white p-4 shadow-sm dark:bg-slate-900">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Average Fat %</span>
+          <h3 className="mt-1 text-2xl font-black text-sky-600">{avgFatContent}%</h3>
         </div>
-        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-sky-600">Chilling Tank</span>
-          <p className="mt-0.5 text-xl font-black text-sky-600">3.8°C <span className="text-xs font-normal text-slate-400">(Safe)</span></p>
+        <div className="rounded-2xl border border-border bg-white p-4 shadow-sm dark:bg-slate-900">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Average SNF</span>
+          <h3 className="mt-1 text-2xl font-black text-emerald-600">8.95%</h3>
         </div>
-        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600">Avg Somatic Cells</span>
-          <p className="mt-0.5 text-xl font-black text-purple-600">120k <span className="text-xs font-normal text-slate-400">(Grade A)</span></p>
+        <div className="rounded-2xl border border-border bg-white p-4 shadow-sm dark:bg-slate-900">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Bulk Milk VAT Temp</span>
+          <h3 className="mt-1 text-2xl font-black text-emerald-600">3.8 °C (Cold)</h3>
         </div>
       </div>
 
-      {/* Search & Filter */}
-      <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-border bg-white p-2.5 shadow-sm dark:bg-slate-900 sm:grid-cols-3">
-        <div className="relative sm:col-span-2">
+      {/* Search & Filter Bar */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border border-border bg-white p-3 shadow-sm dark:bg-slate-900">
+        <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
-            onChange={e => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
-            placeholder="Search by animal tag # or milking operator..."
-            className="w-full rounded-xl border border-border bg-slate-50 py-2 pl-9 pr-3 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder="Search by animal tag, operator..."
+            className="w-full rounded-xl border border-border bg-slate-50 py-2 pl-9 pr-3 text-xs dark:bg-slate-800 text-slate-800 dark:text-slate-200"
           />
         </div>
 
-        <div>
+        <div className="flex items-center gap-2">
           <select
             value={shiftFilter}
-            onChange={e => {
-              setShiftFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+            onChange={e => setShiftFilter(e.target.value)}
+            className="rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300"
           >
             <option value="all">All Shifts</option>
             <option value="Morning">Morning Shift</option>
@@ -275,161 +294,180 @@ export function MilkModule() {
         </div>
       </div>
 
-      {/* Main Content: LIST VIEW (Default) vs GRID */}
+      {/* Main Content Area */}
       {viewMode === 'list' ? (
-        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-sm dark:bg-slate-900">
+        /* LIST VIEW BY DEFAULT */
+        <div className="rounded-2xl border border-border bg-white shadow-sm overflow-hidden dark:bg-slate-900">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
-              <thead className="border-b border-border bg-slate-50 text-[11px] font-bold text-slate-700 uppercase tracking-wider dark:bg-slate-800 dark:text-slate-300">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border bg-slate-50 font-bold text-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
                 <tr>
-                  <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Date & Shift</th>
                   <th className="px-4 py-3">Animal Tag</th>
-                  <th className="px-4 py-3">Shift</th>
-                  <th className="px-4 py-3">Yield (L)</th>
-                  <th className="px-4 py-3">Butterfat %</th>
+                  <th className="px-4 py-3">Yield Output</th>
+                  <th className="px-4 py-3">Fat %</th>
                   <th className="px-4 py-3">SNF %</th>
-                  <th className="px-4 py-3">Operator</th>
+                  <th className="px-4 py-3">SCC Quality</th>
+                  <th className="px-4 py-3">Milking Operator</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {paginatedRecords.map(rec => (
-                  <tr
-                    key={rec.id}
-                    onClick={() => setViewingRecord(rec)}
-                    className="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition"
-                  >
-                    <td className="px-4 py-3 font-mono text-slate-500">{rec.date}</td>
-                    <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white">
-                      {rec.animalTag}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold dark:bg-slate-800">
-                        {rec.shift}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400">
-                      {rec.yieldLiters} Liters
-                    </td>
-                    <td className="px-4 py-3 font-semibold">{rec.fatPercentage}%</td>
-                    <td className="px-4 py-3 text-slate-400">{rec.snfPercentage}%</td>
-                    <td className="px-4 py-3 text-slate-500">{rec.operatorName}</td>
-                    <td className="px-4 py-3 text-right" onClick={e => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => setViewingRecord(rec)}
-                          title="View Details"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={() => handleOpenEdit(rec)}
-                          title="Edit Yield"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-slate-800"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(rec.id)}
-                          title="Delete"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-slate-800"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
+                {paginatedRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-slate-400">
+                      No milk production logs matching search criteria.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  paginatedRecords.map(r => (
+                    <tr
+                      key={r.id}
+                      onClick={() => setViewingRecord(r)}
+                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 cursor-pointer transition"
+                    >
+                      <td className="px-4 py-3">
+                        <span className="font-mono text-[11px] text-slate-500 block">{r.date}</span>
+                        <span className="rounded bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+                          {r.shift}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono font-black text-sm text-slate-900 dark:text-white">
+                        {r.animalTag}
+                      </td>
+                      <td className="px-4 py-3 font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                        {r.yieldLiters} Liters
+                      </td>
+                      <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">
+                        {r.fatPercentage || 4.6}%
+                      </td>
+                      <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">
+                        {r.snfPercentage || 8.9}%
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px]">
+                          Grade A ({r.somaticCellCount || 120}k)
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300 font-medium">
+                        {r.operatorName}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                          <button
+                            onClick={() => setViewingRecord(r)}
+                            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            title="Inspect Details"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => handleOpenEdit(r)}
+                            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-slate-800"
+                            title="Edit Record"
+                          >
+                            <Edit2 className="h-4 w-4" />
+                          </button>
+                          {isAdminOrChief && (
+                            <button
+                              onClick={() => {
+                                if (window.confirm(`Delete milk log #${r.id}?`)) {
+                                  deleteMilkRecord(r.id);
+                                }
+                              }}
+                              className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30"
+                              title="Delete Record"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
 
-          {/* Pagination */}
-          <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-slate-500">
-            <div>Showing {paginatedRecords.length} of {filteredRecords.length} records</div>
+          {/* Scalability Pagination */}
+          <div className="flex items-center justify-between border-t border-border p-4 text-xs text-slate-500">
+            <span>
+              Showing {paginatedRecords.length} of {filteredRecords.length} records
+            </span>
             <div className="flex items-center gap-2">
               <button
                 disabled={currentPage === 1}
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                className="rounded-lg border border-border p-1.5 disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-slate-800"
+                onClick={() => setCurrentPage(p => p - 1)}
+                className="flex items-center gap-1 rounded-xl border border-border px-3 py-1.5 font-semibold disabled:opacity-40"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Prev</span>
               </button>
-              <span className="font-semibold">Page {currentPage} of {totalPages}</span>
+              <span className="font-bold">
+                {currentPage} / {totalPages}
+              </span>
               <button
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                className="rounded-lg border border-border p-1.5 disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-slate-800"
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage(p => p + 1)}
+                className="flex items-center gap-1 rounded-xl border border-border px-3 py-1.5 font-semibold disabled:opacity-40"
               >
-                <ChevronRight className="h-4 w-4" />
+                <span>Next</span>
+                <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
         </div>
       ) : (
-        /* Grid View */
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {paginatedRecords.map(rec => (
+        /* GRID VIEW */
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {paginatedRecords.map(r => (
             <div
-              key={rec.id}
-              onClick={() => setViewingRecord(rec)}
-              className="cursor-pointer rounded-2xl border border-border bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-slate-900 card-hover-glow flex flex-col justify-between"
+              key={r.id}
+              onClick={() => setViewingRecord(r)}
+              className="cursor-pointer rounded-2xl border border-border bg-white p-5 shadow-sm hover:border-sky-500/40 hover:shadow-md transition dark:bg-slate-900"
             >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-sm font-bold text-slate-900 dark:text-white">
-                    {rec.animalTag}
-                  </span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold dark:bg-slate-800">
-                    {rec.shift}
-                  </span>
-                </div>
-                <h3 className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                  {rec.yieldLiters} <span className="text-xs font-semibold text-slate-400">Liters</span>
-                </h3>
-                <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-50 p-2 text-center text-xs dark:bg-slate-800/60">
-                  <div>
-                    <span className="block text-[10px] text-slate-400">Fat</span>
-                    <span className="font-bold">{rec.fatPercentage}%</span>
-                  </div>
-                  <div>
-                    <span className="block text-[10px] text-slate-400">SNF</span>
-                    <span className="font-bold">{rec.snfPercentage}%</span>
-                  </div>
-                  <div>
-                    <span className="block text-[10px] text-slate-400">SCC</span>
-                    <span className="font-bold text-sky-600">{rec.somaticCellCount}k</span>
-                  </div>
-                </div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono font-black text-base text-slate-900 dark:text-white">
+                  {r.animalTag}
+                </span>
+                <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                  {r.shift}
+                </span>
               </div>
-
-              <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-[11px] text-slate-400" onClick={e => e.stopPropagation()}>
-                <span>{rec.operatorName}</span>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => handleOpenEdit(rec)} className="text-emerald-600 hover:underline font-semibold">
-                    Edit
-                  </button>
-                  <button onClick={() => handleDelete(rec.id)} className="text-rose-500 hover:text-rose-700">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+              <div className="mt-3 flex items-baseline justify-between border-t border-border pt-3">
+                <span className="text-xs text-slate-400">Shift Yield:</span>
+                <span className="font-mono font-black text-lg text-emerald-600">{r.yieldLiters} Liters</span>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-500">
+                <span>Fat: <strong className="text-slate-800 dark:text-slate-200">{r.fatPercentage || 4.6}%</strong></span>
+                <span>SNF: <strong className="text-slate-800 dark:text-slate-200">{r.snfPercentage || 8.9}%</strong></span>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      {/* FULL DETAILS VIEW MODAL */}
+      {/* INSPECT RECORD MODAL */}
       {viewingRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-xl rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+        <div
+          onClick={e => {
+            if (e.target === e.currentTarget) setViewingRecord(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in"
+        >
+          <div className="w-full max-w-lg rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-border pb-4">
-              <div>
-                <h3 className="font-black text-lg text-slate-900 dark:text-white">
-                  Milk Record: {viewingRecord.animalTag} ({viewingRecord.shift} Shift)
-                </h3>
-                <p className="text-xs text-slate-500">{viewingRecord.date} • Operator: {viewingRecord.operatorName}</p>
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-500 text-white font-bold text-sm shadow-md">
+                  <Droplets className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-lg text-slate-900 dark:text-white">
+                    {viewingRecord.animalTag} — Milk Yield
+                  </h3>
+                  <p className="text-xs text-slate-500">{viewingRecord.date} • {viewingRecord.shift} Shift</p>
+                </div>
               </div>
               <button
                 onClick={() => setViewingRecord(null)}
@@ -439,47 +477,36 @@ export function MilkModule() {
               </button>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
-                <span className="text-slate-400 text-[10px] uppercase font-bold">Shift Yield</span>
-                <p className="font-bold text-lg text-emerald-600 mt-0.5">{viewingRecord.yieldLiters} Liters</p>
+                <span className="text-slate-400 text-[10px] uppercase font-bold">Yield Output</span>
+                <p className="font-mono font-black text-lg text-emerald-600 mt-0.5">{viewingRecord.yieldLiters} Liters</p>
               </div>
               <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
                 <span className="text-slate-400 text-[10px] uppercase font-bold">Butterfat %</span>
-                <p className="font-bold text-lg text-slate-900 dark:text-white mt-0.5">{viewingRecord.fatPercentage}%</p>
+                <p className="font-mono font-bold text-sm text-slate-900 dark:text-white mt-0.5">{viewingRecord.fatPercentage || 4.6}%</p>
               </div>
               <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
-                <span className="text-slate-400 text-[10px] uppercase font-bold">Solid Not Fat (SNF)</span>
-                <p className="font-bold text-lg text-slate-900 dark:text-white mt-0.5">{viewingRecord.snfPercentage}%</p>
+                <span className="text-slate-400 text-[10px] uppercase font-bold">SNF Solids</span>
+                <p className="font-mono font-bold text-sm text-slate-900 dark:text-white mt-0.5">{viewingRecord.snfPercentage || 8.9}%</p>
               </div>
               <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
-                <span className="text-slate-400 text-[10px] uppercase font-bold">Protein %</span>
-                <p className="font-bold text-sm text-slate-900 dark:text-white mt-0.5">{viewingRecord.proteinPercentage}%</p>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
-                <span className="text-slate-400 text-[10px] uppercase font-bold">Somatic Cells</span>
-                <p className="font-bold text-sm text-sky-600 mt-0.5">{viewingRecord.somaticCellCount}k / ml</p>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
-                <span className="text-slate-400 text-[10px] uppercase font-bold">Chilled Temp</span>
-                <p className="font-bold text-sm text-slate-900 dark:text-white mt-0.5">{viewingRecord.temperatureCelsius || 3.8}°C</p>
+                <span className="text-slate-400 text-[10px] uppercase font-bold">VAT Temperature</span>
+                <p className="font-mono font-bold text-sm text-slate-900 dark:text-white mt-0.5">{viewingRecord.temperatureCelsius || 3.8} °C</p>
               </div>
             </div>
 
-            {viewingRecord.notes && (
-              <div className="mt-4 rounded-xl border border-border p-3 text-xs text-slate-600 dark:text-slate-300">
-                <span className="font-bold">Notes:</span> {viewingRecord.notes}
-              </div>
-            )}
-
             <div className="mt-6 flex justify-end gap-2 border-t border-border pt-4">
               <button
-                onClick={() => handleOpenEdit(viewingRecord)}
+                onClick={() => {
+                  handleOpenEdit(viewingRecord);
+                  setViewingRecord(null);
+                }}
                 className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-sm"
                 style={{ backgroundColor: activeColor.primary }}
               >
                 <Edit2 className="h-3.5 w-3.5" />
-                <span>Edit Record</span>
+                <span>Edit Log</span>
               </button>
               <button
                 onClick={() => setViewingRecord(null)}
@@ -492,14 +519,26 @@ export function MilkModule() {
         </div>
       )}
 
-      {/* EDIT MODAL */}
+      {/* EDIT MILK LOG MODAL */}
       {editingRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in">
+        <div
+          onClick={e => {
+            if (e.target === e.currentTarget) setEditingRecord(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in"
+        >
           <div className="w-full max-w-lg rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-border pb-4">
-              <h3 className="font-bold text-base text-slate-900 dark:text-white">
-                Edit Milk Yield ({editingRecord.animalTag})
-              </h3>
+              <div>
+                <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                  Edit Milk Record ({editingRecord.animalTag})
+                </h3>
+                {!isAdminOrChief && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">
+                    Note: Edits will be submitted to Admin & Chief for sign-off.
+                  </p>
+                )}
+              </div>
               <button
                 onClick={() => setEditingRecord(null)}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -535,7 +574,7 @@ export function MilkModule() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Fat %</label>
                   <input
@@ -556,25 +595,6 @@ export function MilkModule() {
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">SCC (k/ml)</label>
-                  <input
-                    type="number"
-                    value={formScc}
-                    onChange={e => setFormScc(parseInt(e.target.value))}
-                    className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Milking Operator</label>
-                <input
-                  type="text"
-                  value={formOperator}
-                  onChange={e => setFormOperator(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                />
               </div>
 
               <div className="flex justify-end gap-2 border-t border-border pt-4">
@@ -590,7 +610,7 @@ export function MilkModule() {
                   className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  Save Updates
+                  {isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}
                 </button>
               </div>
             </form>
@@ -598,13 +618,18 @@ export function MilkModule() {
         </div>
       )}
 
-      {/* RECORD YIELD MODAL */}
+      {/* RECORD MILK MODAL */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in">
+        <div
+          onClick={e => {
+            if (e.target === e.currentTarget) setIsAddModalOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in"
+        >
           <div className="w-full max-w-lg rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">
-                {t.milk.recordYield}
+                {t.milk.recordMilk}
               </h3>
               <button
                 onClick={() => setIsAddModalOpen(false)}
@@ -615,23 +640,24 @@ export function MilkModule() {
             </div>
 
             <form onSubmit={handleSaveAdd} className="mt-4 space-y-3.5 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Select Animal *</label>
+                <select
+                  value={formAnimalId}
+                  onChange={e => setFormAnimalId(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  {animals.map(a => (
+                    <option key={a.id} value={a.id}>
+                      {a.tagNumber} — {a.breed} ({a.stage})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Select Cow *</label>
-                  <select
-                    value={formAnimalId}
-                    onChange={e => setFormAnimalId(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    {animals.map(a => (
-                      <option key={a.id} value={a.id}>
-                        {a.tagNumber} - {a.name || a.breed} ({a.stage})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Milking Shift</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Shift</label>
                   <select
                     value={formShift}
                     onChange={e => setFormShift(e.target.value as MilkShift)}
@@ -642,9 +668,6 @@ export function MilkModule() {
                     <option value="Afternoon">Afternoon Shift</option>
                   </select>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Yield (Liters) *</label>
                   <input
@@ -656,8 +679,11 @@ export function MilkModule() {
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Butterfat %</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Fat %</label>
                   <input
                     type="number"
                     step="0.1"
@@ -678,16 +704,6 @@ export function MilkModule() {
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Operator Name</label>
-                <input
-                  type="text"
-                  value={formOperator}
-                  onChange={e => setFormOperator(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                />
-              </div>
-
               <div className="flex justify-end gap-2 border-t border-border pt-4">
                 <button
                   type="button"
@@ -701,7 +717,7 @@ export function MilkModule() {
                   className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  Save Shift Yield
+                  {t.milk.save}
                 </button>
               </div>
             </form>
