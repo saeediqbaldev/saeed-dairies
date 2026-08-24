@@ -69,15 +69,30 @@ export function HerdModule() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+const STANDARD_BREEDS = [
+  'Sahiwal Purebred',
+  'Holstein Friesian (HF)',
+  'Nili-Ravi Champion',
+  'Jersey Pure',
+  'Crossbred (HF x Sahiwal)',
+  'Cholistani Red',
+  'Kundi Buffalo',
+  'Australian Friesian',
+  'Red Sindhi',
+  'Other / Custom Breed',
+];
+
   // Form State
   const [formTag, setFormTag] = useState('');
   const [formName, setFormName] = useState('');
   const [formBreed, setFormBreed] = useState('Sahiwal Purebred');
+  const [customBreed, setCustomBreed] = useState('');
+  const [isCustomBreed, setIsCustomBreed] = useState(false);
   const [formGender, setFormGender] = useState<'Female' | 'Male'>('Female');
   const [formDob, setFormDob] = useState('2022-01-01');
   const [formStage, setFormStage] = useState<AnimalStage>('Lactating');
   const [formWeight, setFormWeight] = useState<number>(450);
-  const [formShed, setFormShed] = useState('Shed A - Lactating');
+  const [formShed, setFormShed] = useState('Shed A - Main Milking Section');
   const [formRfid, setFormRfid] = useState('');
   const [formSire, setFormSire] = useState('');
   const [formDam, setFormDam] = useState('');
@@ -133,16 +148,27 @@ export function HerdModule() {
   ];
 
   const handleOpenAdd = () => {
-    const nextNum = animals.length + 101;
+    // Auto-calculate next highest tag number (e.g. SD-101 ... SD-110 -> SD-111)
+    const existingNums = animals
+      .map(a => {
+        const match = a.tagNumber.match(/\d+/);
+        return match ? parseInt(match[0], 10) : 0;
+      })
+      .filter(n => !isNaN(n) && n > 0);
+    const maxNum = existingNums.length > 0 ? Math.max(...existingNums) : 100;
+    const nextNum = maxNum + 1;
+
     setFormTag(`SD-${nextNum}`);
     setFormName('');
     setFormBreed('Sahiwal Purebred');
+    setIsCustomBreed(false);
+    setCustomBreed('');
     setFormGender('Female');
     setFormDob('2022-03-15');
     setFormStage('Lactating');
     setFormWeight(460);
-    setFormShed('Shed A - Main Milking');
-    setFormRfid(`982000${Math.floor(1000000 + Math.random() * 9000000)}`);
+    setFormShed('Shed A - Main Milking Section');
+    setFormRfid(`982000418920${nextNum}`);
     setFormSire('Bull SD-001');
     setFormDam('Cow SD-080');
     setFormDailyAvg(25);
@@ -155,26 +181,35 @@ export function HerdModule() {
     setEditingAnimal(animal);
     setFormTag(animal.tagNumber);
     setFormName(animal.name || '');
-    setFormBreed(animal.breed);
+    if (STANDARD_BREEDS.includes(animal.breed)) {
+      setFormBreed(animal.breed);
+      setIsCustomBreed(false);
+      setCustomBreed('');
+    } else {
+      setFormBreed('Other / Custom Breed');
+      setIsCustomBreed(true);
+      setCustomBreed(animal.breed);
+    }
     setFormGender(animal.gender);
     setFormDob(animal.dob);
     setFormStage(animal.stage);
     setFormWeight(450);
-    setFormShed(animal.shedGroup);
+    setFormShed(animal.shedGroup || 'Shed A - Main Milking Section');
     setFormRfid(animal.rfidNumber || '');
     setFormSire(animal.sireTag || '');
     setFormDam(animal.damTag || '');
     setFormDailyAvg(animal.dailyAvgMilk || 0);
     setFormBcs(animal.bcsScore || 3.5);
-    setFormNotes('');
+    setFormNotes(animal.notes || '');
   };
 
   const handleSaveAdd = (e: React.FormEvent) => {
     e.preventDefault();
+    const finalBreed = isCustomBreed && customBreed.trim() ? customBreed.trim() : formBreed;
     addAnimal({
       tagNumber: formTag,
       name: formName || undefined,
-      breed: formBreed,
+      breed: finalBreed,
       gender: formGender,
       dob: formDob,
       stage: formStage,
@@ -193,10 +228,12 @@ export function HerdModule() {
     e.preventDefault();
     if (!editingAnimal) return;
 
+    const finalBreed = isCustomBreed && customBreed.trim() ? customBreed.trim() : formBreed;
+
     const updatedFields = {
       tagNumber: formTag,
       name: formName,
-      breed: formBreed,
+      breed: finalBreed,
       gender: formGender,
       dob: formDob,
       stage: formStage,
@@ -671,6 +708,7 @@ export function HerdModule() {
                     type="text"
                     value={formName}
                     onChange={e => setFormName(e.target.value)}
+                    placeholder="e.g. Sitara"
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -679,12 +717,35 @@ export function HerdModule() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Breed</label>
-                  <input
-                    type="text"
-                    value={formBreed}
-                    onChange={e => setFormBreed(e.target.value)}
+                  <select
+                    value={isCustomBreed ? 'Other / Custom Breed' : formBreed}
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val === 'Other / Custom Breed') {
+                        setIsCustomBreed(true);
+                      } else {
+                        setIsCustomBreed(false);
+                        setFormBreed(val);
+                      }
+                    }}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                  />
+                  >
+                    {STANDARD_BREEDS.map(b => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                  {isCustomBreed && (
+                    <input
+                      type="text"
+                      required
+                      placeholder="Type custom breed name..."
+                      value={customBreed}
+                      onChange={e => setCustomBreed(e.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-emerald-500 bg-white px-3 py-1.5 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                    />
+                  )}
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Production Stage</label>
@@ -703,14 +764,14 @@ export function HerdModule() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Daily Yield (L)</label>
                   <input
                     type="number"
                     step="0.5"
                     value={formDailyAvg}
-                    onChange={e => setFormDailyAvg(parseFloat(e.target.value))}
+                    onChange={e => setFormDailyAvg(parseFloat(e.target.value) || 0)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -720,7 +781,16 @@ export function HerdModule() {
                     type="number"
                     step="0.25"
                     value={formBcs}
-                    onChange={e => setFormBcs(parseFloat(e.target.value))}
+                    onChange={e => setFormBcs(parseFloat(e.target.value) || 3.0)}
+                    className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Date of Birth</label>
+                  <input
+                    type="date"
+                    value={formDob}
+                    onChange={e => setFormDob(e.target.value)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -746,10 +816,10 @@ export function HerdModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}
+                  <span>{isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}</span>
                 </button>
               </div>
             </form>
@@ -768,7 +838,7 @@ export function HerdModule() {
           <div className="w-full max-w-lg rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">
-                {t.herd.registerAnimal}
+                Register New Animal
               </h3>
               <button
                 onClick={() => setIsAddModalOpen(false)}
@@ -792,12 +862,12 @@ export function HerdModule() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Animal Name</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Animal Name / Alias</label>
                   <input
                     type="text"
                     value={formName}
                     onChange={e => setFormName(e.target.value)}
-                    placeholder="Gulbahar"
+                    placeholder="e.g. Gulbahar"
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -807,19 +877,37 @@ export function HerdModule() {
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Breed</label>
                   <select
-                    value={formBreed}
-                    onChange={e => setFormBreed(e.target.value)}
+                    value={isCustomBreed ? 'Other / Custom Breed' : formBreed}
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val === 'Other / Custom Breed') {
+                        setIsCustomBreed(true);
+                      } else {
+                        setIsCustomBreed(false);
+                        setFormBreed(val);
+                      }
+                    }}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   >
-                    <option value="Sahiwal Purebred">Sahiwal Purebred</option>
-                    <option value="Holstein Friesian (HF)">Holstein Friesian (HF)</option>
-                    <option value="Nili-Ravi Champion">Nili-Ravi Champion Buffalo</option>
-                    <option value="Jersey Pure">Jersey Pure</option>
-                    <option value="Crossbred (HF x Sahiwal)">Crossbred (HF x Sahiwal)</option>
+                    {STANDARD_BREEDS.map(b => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
                   </select>
+                  {isCustomBreed && (
+                    <input
+                      type="text"
+                      required
+                      placeholder="Type custom breed name..."
+                      value={customBreed}
+                      onChange={e => setCustomBreed(e.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-emerald-500 bg-white px-3 py-1.5 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                    />
+                  )}
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Stage</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Production Stage</label>
                   <select
                     value={formStage}
                     onChange={e => setFormStage(e.target.value as AnimalStage)}
@@ -840,8 +928,9 @@ export function HerdModule() {
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Daily Milk (L)</label>
                   <input
                     type="number"
+                    step="0.5"
                     value={formDailyAvg}
-                    onChange={e => setFormDailyAvg(parseFloat(e.target.value))}
+                    onChange={e => setFormDailyAvg(parseFloat(e.target.value) || 0)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -851,7 +940,7 @@ export function HerdModule() {
                     type="number"
                     step="0.25"
                     value={formBcs}
-                    onChange={e => setFormBcs(parseFloat(e.target.value))}
+                    onChange={e => setFormBcs(parseFloat(e.target.value) || 3.0)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -872,7 +961,7 @@ export function HerdModule() {
                   type="text"
                   value={formShed}
                   onChange={e => setFormShed(e.target.value)}
-                  placeholder="Shed A - Lactating Section"
+                  placeholder="Shed A - Main Milking Section"
                   className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                 />
               </div>
@@ -887,10 +976,10 @@ export function HerdModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {t.herd.save}
+                  <span>Register Animal</span>
                 </button>
               </div>
             </form>

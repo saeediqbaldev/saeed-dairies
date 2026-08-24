@@ -65,6 +65,9 @@ interface ThemeContextType {
   setCustomHex: (hex: string) => void;
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
+  mobileSidebarOpen: boolean;
+  setMobileSidebarOpen: (open: boolean) => void;
+  toggleMobileSidebar: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -74,6 +77,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [activeColor, setActiveColor] = useState<ThemeColor>(THEME_PALETTES[0]);
   const [customHex, setCustomHexState] = useState<string>('#0B8D74');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
 
   useEffect(() => {
     const savedMode = localStorage.getItem('saeed_theme_mode') as ThemeMode;
@@ -144,6 +148,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setSidebarCollapsed(prev => !prev);
   };
 
+  const toggleMobileSidebar = () => {
+    setMobileSidebarOpen(prev => !prev);
+  };
+
   return (
     <ThemeContext.Provider
       value={{
@@ -155,6 +163,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         setCustomHex,
         sidebarCollapsed,
         toggleSidebar,
+        mobileSidebarOpen,
+        setMobileSidebarOpen,
+        toggleMobileSidebar,
       }}
     >
       {children}

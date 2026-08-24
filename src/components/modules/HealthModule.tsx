@@ -614,7 +614,7 @@ export function HealthModule() {
                   <input
                     type="number"
                     value={formWithdrawal}
-                    onChange={e => setFormWithdrawal(parseInt(e.target.value))}
+                    onChange={e => setFormWithdrawal(parseInt(e.target.value) || 0)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -623,7 +623,7 @@ export function HealthModule() {
                   <input
                     type="number"
                     value={formCost}
-                    onChange={e => setFormCost(parseFloat(e.target.value))}
+                    onChange={e => setFormCost(parseFloat(e.target.value) || 0)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -639,10 +639,10 @@ export function HealthModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}
+                  <span>{isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}</span>
                 </button>
               </div>
             </form>
@@ -769,10 +769,10 @@ export function HealthModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {t.health.save}
+                  <span>Log Health Treatment</span>
                 </button>
               </div>
             </form>

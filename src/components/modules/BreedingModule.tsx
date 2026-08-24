@@ -549,6 +549,20 @@ export function BreedingModule() {
             <form onSubmit={handleSaveEdit} className="mt-4 space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Select Animal *</label>
+                  <select
+                    value={formAnimalId}
+                    onChange={e => setFormAnimalId(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    {animals.map(a => (
+                      <option key={a.id} value={a.id}>
+                        {a.tagNumber} — {a.breed} ({a.stage})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Event Type</label>
                   <select
                     value={formType}
@@ -561,12 +575,24 @@ export function BreedingModule() {
                     <option value="Calving">Calving Event</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Sire / Semen Bull</label>
                   <input
                     type="text"
                     value={formSire}
                     onChange={e => setFormSire(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Semen Straw Code</label>
+                  <input
+                    type="text"
+                    value={formStraw}
+                    onChange={e => setFormStraw(e.target.value)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -606,10 +632,10 @@ export function BreedingModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}
+                  <span>{isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}</span>
                 </button>
               </div>
             </form>
@@ -709,10 +735,10 @@ export function BreedingModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {t.breeding.save}
+                  <span>Record Insemination</span>
                 </button>
               </div>
             </form>

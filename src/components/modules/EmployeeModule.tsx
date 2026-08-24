@@ -573,25 +573,31 @@ export function EmployeeModule() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Role / Designation</label>
-                  <input
-                    type="text"
-                    required
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Role / Designation *</label>
+                  <select
                     value={formRole}
                     onChange={e => setFormRole(e.target.value)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                  />
+                  >
+                    <option value="Farm Manager">Farm Manager</option>
+                    <option value="Senior Veterinarian">Senior Veterinarian</option>
+                    <option value="Milking Supervisor">Milking Supervisor</option>
+                    <option value="Senior Milker">Senior Milker</option>
+                    <option value="Accountant">Chief Accountant</option>
+                    <option value="Feed Specialist">Feed Specialist</option>
+                    <option value="Farm Hand">Farm Hand & Feeder</option>
+                  </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Monthly Salary (PKR)</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Monthly Salary (PKR) *</label>
                   <input
                     type="number"
                     required
                     value={formSalary}
-                    onChange={e => setFormSalary(parseFloat(e.target.value))}
+                    onChange={e => setFormSalary(parseFloat(e.target.value) || 0)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -601,6 +607,27 @@ export function EmployeeModule() {
                     type="text"
                     value={formPhone}
                     onChange={e => setFormPhone(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">CNIC National ID</label>
+                  <input
+                    type="text"
+                    value={formCnic}
+                    onChange={e => setFormCnic(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Joining Date</label>
+                  <input
+                    type="date"
+                    value={formJoined}
+                    onChange={e => setFormJoined(e.target.value)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -616,10 +643,10 @@ export function EmployeeModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}
+                  <span>{isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}</span>
                 </button>
               </div>
             </form>
@@ -638,7 +665,7 @@ export function EmployeeModule() {
           <div className="w-full max-w-lg rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">
-                {t.employees.addEmployee}
+                Add New Staff Member
               </h3>
               <button
                 onClick={() => setIsAddModalOpen(false)}
@@ -663,14 +690,19 @@ export function EmployeeModule() {
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Role / Designation *</label>
-                  <input
-                    type="text"
-                    required
+                  <select
                     value={formRole}
                     onChange={e => setFormRole(e.target.value)}
-                    placeholder="Senior Milker"
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                  />
+                  >
+                    <option value="Farm Manager">Farm Manager</option>
+                    <option value="Senior Veterinarian">Senior Veterinarian</option>
+                    <option value="Milking Supervisor">Milking Supervisor</option>
+                    <option value="Senior Milker">Senior Milker</option>
+                    <option value="Accountant">Chief Accountant</option>
+                    <option value="Feed Specialist">Feed Specialist</option>
+                    <option value="Farm Hand">Farm Hand & Feeder</option>
+                  </select>
                 </div>
               </div>
 
@@ -681,7 +713,7 @@ export function EmployeeModule() {
                     type="number"
                     required
                     value={formSalary}
-                    onChange={e => setFormSalary(parseFloat(e.target.value))}
+                    onChange={e => setFormSalary(parseFloat(e.target.value) || 0)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -729,10 +761,10 @@ export function EmployeeModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {t.employees.save}
+                  <span>Add Staff Member</span>
                 </button>
               </div>
             </form>

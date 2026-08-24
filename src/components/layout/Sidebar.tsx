@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   LayoutDashboard,
   Layers,
@@ -19,6 +19,8 @@ import {
   ChevronRight,
   Lock,
   Building2,
+  X,
+  Sparkles,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useTheme } from '@/lib/theme/context';
@@ -57,9 +59,26 @@ interface NavItem {
 
 export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
   const { t } = useI18n();
-  const { activeColor, sidebarCollapsed, toggleSidebar } = useTheme();
+  const {
+    activeColor,
+    sidebarCollapsed,
+    toggleSidebar,
+    mobileSidebarOpen,
+    setMobileSidebarOpen,
+  } = useTheme();
   const { hasAccess, currentUser, isAdminOrChief } = useAuth();
   const { animals, inventory, healthRecords, farms, activeFarmId } = useData();
+
+  // Close mobile sidebar on ESC
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileSidebarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [setMobileSidebarOpen]);
 
   const activeWithdrawalCount = healthRecords.filter(
     h => h.withdrawalDays > 0 && h.status === 'Ongoing'
@@ -211,104 +230,120 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
       : []),
   ];
 
-  return (
-    <>
-      <aside
-        className={`sticky top-0 z-40 flex h-screen flex-col border-r border-border bg-white transition-all duration-300 dark:bg-slate-900 shrink-0 ${
-          sidebarCollapsed ? 'w-20' : 'w-64 sm:w-72'
-        }`}
-      >
-        {/* Top Brand Sidebar Area */}
-        <div className="flex h-16 items-center justify-between px-4 border-b border-border">
-          {!sidebarCollapsed ? (
-            <div className="flex items-center gap-2 overflow-hidden">
-              <Logo size={32} />
-              <div className="truncate">
-                <p className="font-black text-sm text-slate-900 dark:text-white leading-tight truncate">
-                  Saeed Dairies
-                </p>
-                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold leading-none truncate">
-                  {activeFarmId === 'all' ? 'Multi-Facility OS' : currentFarm?.name.split('-')[1] || 'Kasur Unit'}
-                </p>
+  const handleNavClick = (id: ActiveModuleId) => {
+    setActiveModule(id);
+    setMobileSidebarOpen(false);
+  };
+
+  const renderNavContent = (isMobile: boolean = false) => {
+    const isCollapsed = !isMobile && sidebarCollapsed;
+
+    return (
+      <div className="flex h-full flex-col justify-between">
+        {/* Top Header */}
+        <div>
+          <div className="flex h-16 items-center justify-between px-4 border-b border-border">
+            {!isCollapsed ? (
+              <div className="flex items-center gap-2 overflow-hidden">
+                <Logo size={32} />
+                <div className="truncate">
+                  <p className="font-black text-sm text-slate-900 dark:text-white leading-tight truncate">
+                    Saeed Dairies
+                  </p>
+                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold leading-none truncate">
+                    {activeFarmId === 'all'
+                      ? 'Multi-Facility OS'
+                      : currentFarm?.name.split('-')[1] || currentFarm?.name || 'Kasur Unit'}
+                  </p>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="mx-auto">
-              <Logo size={32} />
-            </div>
-          )}
-
-          <button
-            onClick={toggleSidebar}
-            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-            title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-          >
-            {sidebarCollapsed ? (
-              <ChevronRight className="h-4 w-4" />
             ) : (
-              <ChevronLeft className="h-4 w-4" />
+              <div className="mx-auto">
+                <Logo size={32} />
+              </div>
             )}
-          </button>
-        </div>
 
-        {/* Navigation Links */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-1">
-          {navItems.map(item => {
-            const isActive = activeModule === item.id;
-            const Icon = item.icon;
-
-            return (
+            {isMobile ? (
               <button
-                key={item.id}
-                onClick={() => setActiveModule(item.id)}
-                title={item.label}
-                className={`group flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-all ${
-                  isActive
-                    ? 'text-white shadow-md'
-                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
-                }`}
-                style={{
-                  backgroundColor: isActive ? activeColor.primary : undefined,
-                }}
+                onClick={() => setMobileSidebarOpen(false)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
               >
-                <Icon
-                  className={`h-4 w-4 shrink-0 transition-transform group-hover:scale-110 ${
-                    isActive ? 'text-white' : 'text-slate-500 dark:text-slate-400'
-                  }`}
-                  style={{
-                    color: isActive ? '#ffffff' : undefined,
-                  }}
-                />
-
-                {!sidebarCollapsed && (
-                  <div className="flex flex-1 items-center justify-between overflow-hidden">
-                    <span className="truncate">{item.label}</span>
-                    {item.badge && (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          isActive
-                            ? 'bg-white/20 text-white'
-                            : typeof item.badge === 'string' && item.badge.includes('Alert')
-                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                            : typeof item.badge === 'string' && item.badge.includes('Low')
-                            ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </div>
+                <X className="h-5 w-5" />
+              </button>
+            ) : (
+              <button
+                onClick={toggleSidebar}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+              >
+                {sidebarCollapsed ? (
+                  <ChevronRight className="h-4 w-4" />
+                ) : (
+                  <ChevronLeft className="h-4 w-4" />
                 )}
               </button>
-            );
-          })}
+            )}
+          </div>
+
+          {/* Navigation Links */}
+          <div className="overflow-y-auto p-3 space-y-1 max-h-[calc(100vh-180px)]">
+            {navItems.map(item => {
+              const isActive = activeModule === item.id;
+              const Icon = item.icon;
+
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleNavClick(item.id)}
+                  title={item.label}
+                  className={`group flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-all ${
+                    isActive
+                      ? 'text-white shadow-md'
+                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
+                  }`}
+                  style={{
+                    backgroundColor: isActive ? activeColor.primary : undefined,
+                  }}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 transition-transform group-hover:scale-110 ${
+                      isActive ? 'text-white' : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                    style={{
+                      color: isActive ? '#ffffff' : undefined,
+                    }}
+                  />
+
+                  {!isCollapsed && (
+                    <div className="flex flex-1 items-center justify-between overflow-hidden">
+                      <span className="truncate">{item.label}</span>
+                      {item.badge && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            isActive
+                              ? 'bg-white/20 text-white'
+                              : typeof item.badge === 'string' && item.badge.includes('Alert')
+                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                              : typeof item.badge === 'string' && item.badge.includes('Low')
+                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Footer Role Badge with Avatar */}
-        {!sidebarCollapsed && (
-          <div className="border-t border-border p-3">
-            <div className="rounded-2xl border border-border bg-slate-50 p-3 dark:bg-slate-800/60 flex items-center gap-2.5">
+        {/* Footer Role Badge & V 1.0 Version Number */}
+        <div className="border-t border-border p-3 space-y-2">
+          {!isCollapsed && (
+            <div className="rounded-2xl border border-border bg-slate-50 p-2.5 dark:bg-slate-800/60 flex items-center gap-2.5">
               {currentUser?.avatar ? (
                 <img
                   src={currentUser.avatar}
@@ -333,9 +368,53 @@ export function Sidebar({ activeModule, setActiveModule }: SidebarProps) {
                 </p>
               </div>
             </div>
+          )}
+
+          {/* V 1.0 Application Version Badge */}
+          <div className="flex items-center justify-between px-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+            {!isCollapsed ? (
+              <>
+                <span className="font-mono">Saeed Dairies OS</span>
+                <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-400">
+                  V 1.0
+                </span>
+              </>
+            ) : (
+              <span className="mx-auto rounded-md bg-emerald-50 px-1 py-0.5 font-mono text-[9px] font-bold text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-400">
+                V1.0
+              </span>
+            )}
           </div>
-        )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      {/* 1. Desktop Persistent Collapsible Sidebar */}
+      <aside
+        className={`hidden lg:flex sticky top-0 z-40 h-screen flex-col border-r border-border bg-white transition-all duration-300 dark:bg-slate-900 shrink-0 ${
+          sidebarCollapsed ? 'w-20' : 'w-64'
+        }`}
+      >
+        {renderNavContent(false)}
       </aside>
+
+      {/* 2. Mobile / Tablet Slide-Over Drawer with Backdrop */}
+      {mobileSidebarOpen && (
+        <div
+          onClick={() => setMobileSidebarOpen(false)}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm lg:hidden animate-in fade-in"
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            className="fixed inset-y-0 left-0 z-50 w-72 bg-white shadow-2xl transition-transform duration-300 dark:bg-slate-900 animate-in slide-in-from-left"
+          >
+            {renderNavContent(true)}
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -587,6 +587,31 @@ export function FinanceModule() {
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Reference / Invoice #</label>
+                  <input
+                    type="text"
+                    value={formReference}
+                    onChange={e => setFormReference(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Payment Method</label>
+                  <select
+                    value={formPaymentMethod}
+                    onChange={e => setFormPaymentMethod(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Cheque">Cheque</option>
+                    <option value="JazzCash / EasyPaisa">JazzCash / EasyPaisa</option>
+                  </select>
+                </div>
+              </div>
+
               <div className="flex justify-end gap-2 border-t border-border pt-4">
                 <button
                   type="button"
@@ -597,10 +622,10 @@ export function FinanceModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}
+                  <span>{isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}</span>
                 </button>
               </div>
             </form>
@@ -619,7 +644,7 @@ export function FinanceModule() {
           <div className="w-full max-w-lg rounded-3xl border border-border bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">
-                {t.finance.recordTransaction}
+                Record Farm Transaction
               </h3>
               <button
                 onClick={() => setIsAddModalOpen(false)}
@@ -661,7 +686,7 @@ export function FinanceModule() {
                   type="number"
                   required
                   value={formAmount}
-                  onChange={e => setFormAmount(parseFloat(e.target.value))}
+                  onChange={e => setFormAmount(parseFloat(e.target.value) || 0)}
                   className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                 />
               </div>
@@ -698,6 +723,7 @@ export function FinanceModule() {
                     <option value="Bank Transfer">Bank Transfer</option>
                     <option value="Cash">Cash</option>
                     <option value="Cheque">Cheque</option>
+                    <option value="JazzCash / EasyPaisa">JazzCash / EasyPaisa</option>
                   </select>
                 </div>
               </div>
@@ -712,10 +738,10 @@ export function FinanceModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {t.finance.save}
+                  <span>Record Transaction</span>
                 </button>
               </div>
             </form>

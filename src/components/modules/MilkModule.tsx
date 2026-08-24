@@ -550,6 +550,32 @@ export function MilkModule() {
             <form onSubmit={handleSaveEdit} className="mt-4 space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Animal Tag *</label>
+                  <select
+                    value={formAnimalId}
+                    onChange={e => setFormAnimalId(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    {animals.map(a => (
+                      <option key={a.id} value={a.id}>
+                        {a.tagNumber} {a.name ? `(${a.name})` : ''} - {a.breed}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Collection Date</label>
+                  <input
+                    type="date"
+                    value={formDate}
+                    onChange={e => setFormDate(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Shift</label>
                   <select
                     value={formShift}
@@ -568,7 +594,7 @@ export function MilkModule() {
                     step="0.1"
                     required
                     value={formYield}
-                    onChange={e => setFormYield(parseFloat(e.target.value))}
+                    onChange={e => setFormYield(parseFloat(e.target.value) || 0)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -581,7 +607,7 @@ export function MilkModule() {
                     type="number"
                     step="0.1"
                     value={formFat}
-                    onChange={e => setFormFat(parseFloat(e.target.value))}
+                    onChange={e => setFormFat(parseFloat(e.target.value) || 0)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -591,7 +617,7 @@ export function MilkModule() {
                     type="number"
                     step="0.1"
                     value={formSnf}
-                    onChange={e => setFormSnf(parseFloat(e.target.value))}
+                    onChange={e => setFormSnf(parseFloat(e.target.value) || 0)}
                     className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                   />
                 </div>
@@ -607,10 +633,10 @@ export function MilkModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}
+                  <span>{isAdminOrChief ? 'Save Changes' : 'Submit for Approval'}</span>
                 </button>
               </div>
             </form>
@@ -714,10 +740,10 @@ export function MilkModule() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md"
+                  className="rounded-xl px-5 py-2 font-bold text-white shadow-md transition hover:opacity-95"
                   style={{ backgroundColor: activeColor.primary }}
                 >
-                  {t.milk.save}
+                  <span>Record Milk Yield</span>
                 </button>
               </div>
             </form>

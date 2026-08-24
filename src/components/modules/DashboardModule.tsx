@@ -744,21 +744,21 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
               <div
                 key={act.id}
                 onClick={() => setViewingActivity(act)}
-                className="flex items-start justify-between py-3.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 px-2.5 rounded-2xl transition gap-3 cursor-pointer group"
+                className="flex flex-col sm:flex-row sm:items-center justify-between py-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 px-3 rounded-2xl transition gap-2 sm:gap-3 cursor-pointer group border border-transparent hover:border-border"
                 title="Click to view full activity audit details"
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-3 min-w-0 flex-1">
                   <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 transition">
                     {getActivityIcon(act.entityType || act.module)}
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition break-words">
                         {act.description}
                       </span>
                       {act.action && (
                         <span
-                          className={`rounded-md px-1.5 py-0.2 text-[9px] font-bold uppercase ${
+                          className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase shrink-0 ${
                             act.action === 'CREATE'
                               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                               : act.action === 'UPDATE'
@@ -770,10 +770,10 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                         </span>
                       )}
                     </div>
-                    <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400">
                       <span>By: <span className="font-semibold text-slate-600 dark:text-slate-300">{act.userName || 'Operator'}</span></span>
                       <span>•</span>
-                      <span className="flex items-center gap-1 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                      <span className="flex items-center gap-1 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         <Clock className="h-3 w-3 text-emerald-600" />
                         {formatTime12h(act.timestamp)} (PKT) • {formatDateUTC5(act.timestamp)}
                       </span>
@@ -781,7 +781,7 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
                   </div>
                 </div>
 
-                <div className="shrink-0 text-right">
+                <div className="flex items-center justify-between sm:justify-end shrink-0 pl-11 sm:pl-0">
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                     {act.module || 'Farm Event'}
                   </span>

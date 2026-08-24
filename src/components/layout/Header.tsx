@@ -42,7 +42,7 @@ export function Header({
   onOpenFarmManagement,
 }: HeaderProps) {
   const { t, language, setLanguage } = useI18n();
-  const { mode, setMode, activeColor, toggleSidebar } = useTheme();
+  const { mode, setMode, activeColor, toggleMobileSidebar } = useTheme();
   const { currentUser, logout, isAuthenticated, isAdminOrChief } = useAuth();
   const { notifications, farms, activeFarmId, setActiveFarmId, pendingApprovals } = useData();
 
@@ -129,7 +129,7 @@ export function Header({
       {/* Left: Sidebar Toggle & Modern Brand Logo */}
       <div className="flex items-center gap-3">
         <button
-          onClick={toggleSidebar}
+          onClick={toggleMobileSidebar}
           className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden transition"
           title="Toggle Navigation Menu"
         >
