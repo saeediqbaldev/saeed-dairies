@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   BarChart3,
   TrendingUp,
@@ -12,10 +12,10 @@ import {
   Sparkles,
   PieChart as PieIcon,
   DollarSign,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import {
-  AreaChart,
-  Area,
   BarChart,
   Bar,
   XAxis,
@@ -44,24 +44,17 @@ export function AnalyticsModule() {
   const { activeColor } = useTheme();
   const { animals, milkRecords, transactions } = useData();
 
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  // List view by default
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>({ preset: 'month' });
 
   // Analytical datasets
   const breedPerformanceData = [
-    { breed: 'Holstein Friesian', avgYield: 34.5, fat: 3.9, costPerL: 65 },
-    { breed: 'Crossbred (HF x Sah)', avgYield: 27.0, fat: 4.3, costPerL: 68 },
-    { breed: 'Sahiwal Pure', avgYield: 23.5, fat: 4.8, costPerL: 72 },
-    { breed: 'Nili-Ravi Buffalo', avgYield: 18.0, fat: 7.3, costPerL: 85 },
-    { breed: 'Cholistani Red', avgYield: 17.5, fat: 4.6, costPerL: 69 },
-  ];
-
-  const monthlyFinancialAnalytics = [
-    { month: 'Apr', revenue: 720000, feedCost: 280000, vetLabor: 170000, net: 270000 },
-    { month: 'May', revenue: 780000, feedCost: 300000, vetLabor: 180000, net: 300000 },
-    { month: 'Jun', revenue: 810000, feedCost: 310000, vetLabor: 200000, net: 300000 },
-    { month: 'Jul', revenue: 840000, feedCost: 295000, vetLabor: 195000, net: 350000 },
-    { month: 'Aug', revenue: 800000, feedCost: 305000, vetLabor: 193500, net: 301500 },
+    { breed: 'Holstein Friesian', avgYield: 34.5, fat: 3.9, costPerL: 65, profitPerL: 110 },
+    { breed: 'Crossbred (HF x Sah)', avgYield: 27.0, fat: 4.3, costPerL: 68, profitPerL: 107 },
+    { breed: 'Sahiwal Purebred', avgYield: 23.5, fat: 4.8, costPerL: 72, profitPerL: 103 },
+    { breed: 'Nili-Ravi Buffalo', avgYield: 18.0, fat: 7.3, costPerL: 85, profitPerL: 135 },
+    { breed: 'Cholistani Red', avgYield: 17.5, fat: 4.6, costPerL: 69, profitPerL: 106 },
   ];
 
   const radarEfficiencyData = [
@@ -78,6 +71,7 @@ export function AnalyticsModule() {
     { header: 'Average Daily Milk (Liters)', dataKey: 'avgYield' },
     { header: 'Butterfat %', dataKey: 'fat' },
     { header: 'Production Cost / Liter (PKR)', dataKey: 'costPerL' },
+    { header: 'Net Profit / Liter (PKR)', dataKey: 'profitPerL' },
   ];
 
   const handleDownloadExecutiveReport = () => {
@@ -91,11 +85,11 @@ export function AnalyticsModule() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-5 pb-12">
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <div
               className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm"
               style={{ backgroundColor: activeColor.primary }}
@@ -103,11 +97,11 @@ export function AnalyticsModule() {
               <BarChart3 className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                 {t.modules.analytics}
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {t.modules.analyticsDesc}
+                Breed profitability index, cost of production per liter, and executive intelligence
               </p>
             </div>
           </div>
@@ -135,56 +129,75 @@ export function AnalyticsModule() {
         </div>
       </div>
 
-      {/* 4 Core Intelligence KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-3xl border border-border bg-white p-5 shadow-sm dark:bg-slate-900 card-hover-glow">
-          <span className="text-[10px] font-bold text-slate-400 uppercase">Cost of Production</span>
-          <h3 className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
-            PKR 71.5 <span className="text-sm font-semibold text-slate-400">/ Liter</span>
-          </h3>
-          <p className="mt-1 text-xs text-emerald-600 font-medium">Selling Price: PKR 175/L (59% Margin)</p>
+      {/* Minimal Stat Bar */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cost per Liter</span>
+          <p className="mt-0.5 text-xl font-black text-slate-900 dark:text-white">PKR 71.5 <span className="text-xs font-normal text-slate-400">/L</span></p>
         </div>
-
-        <div className="rounded-3xl border border-border bg-white p-5 shadow-sm dark:bg-slate-900 card-hover-glow">
-          <span className="text-[10px] font-bold text-slate-400 uppercase">Feed Conversion Ratio</span>
-          <h3 className="mt-1 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            1.35 <span className="text-sm font-semibold text-slate-400">kg DM / L Milk</span>
-          </h3>
-          <p className="mt-1 text-xs text-slate-500 font-medium">Optimized via automated TMR rations</p>
+        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Feed Conversion (FCR)</span>
+          <p className="mt-0.5 text-xl font-black text-emerald-600">1.35 <span className="text-xs font-normal text-slate-400">kg DM/L</span></p>
         </div>
-
-        <div className="rounded-3xl border border-border bg-white p-5 shadow-sm dark:bg-slate-900 card-hover-glow">
-          <span className="text-[10px] font-bold text-slate-400 uppercase">Heat Detection Efficiency</span>
-          <h3 className="mt-1 text-2xl font-black text-purple-600 dark:text-purple-400">
-            94% <span className="text-sm font-semibold text-slate-400">Accuracy</span>
-          </h3>
-          <p className="mt-1 text-xs text-slate-500 font-medium">Average Calving Interval: 375 Days</p>
+        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600">Heat Detection</span>
+          <p className="mt-0.5 text-xl font-black text-purple-600">94%</p>
         </div>
-
-        <div className="rounded-3xl border border-border bg-white p-5 shadow-sm dark:bg-slate-900 card-hover-glow">
-          <span className="text-[10px] font-bold text-slate-400 uppercase">Somatic Cell Quality</span>
-          <h3 className="mt-1 text-2xl font-black text-sky-600 dark:text-sky-400">
-            120k <span className="text-sm font-semibold text-slate-400">Grade-A Export</span>
-          </h3>
-          <p className="mt-1 text-xs text-emerald-600 font-medium">Zero Mastitis bulk tank contamination</p>
+        <div className="rounded-2xl border border-border bg-white p-3.5 shadow-sm dark:bg-slate-900">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-sky-600">Quality Grade</span>
+          <p className="mt-0.5 text-xl font-black text-sky-600">Grade A</p>
         </div>
       </div>
 
-      {/* Main View: Grid / Interactive Visuals vs Data Table */}
-      {viewMode === 'grid' ? (
+      {/* Main Content: LIST VIEW (Default) vs Visual Analytics */}
+      {viewMode === 'list' ? (
+        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-sm dark:bg-slate-900">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+              <thead className="border-b border-border bg-slate-50 text-[11px] font-bold text-slate-700 uppercase tracking-wider dark:bg-slate-800 dark:text-slate-300">
+                <tr>
+                  <th className="px-4 py-3">Breed / Species Group</th>
+                  <th className="px-4 py-3">Daily Yield (L)</th>
+                  <th className="px-4 py-3">Butterfat %</th>
+                  <th className="px-4 py-3">Cost of Production</th>
+                  <th className="px-4 py-3">Profit Margin / Liter</th>
+                  <th className="px-4 py-3">Strategic Role</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {breedPerformanceData.map((row, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
+                    <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">
+                      {row.breed}
+                    </td>
+                    <td className="px-4 py-3 font-bold text-emerald-600">{row.avgYield} Liters</td>
+                    <td className="px-4 py-3 font-bold text-sky-600">{row.fat}%</td>
+                    <td className="px-4 py-3">PKR {row.costPerL} / L</td>
+                    <td className="px-4 py-3 font-bold text-emerald-600">PKR {row.profitPerL} / L</td>
+                    <td className="px-4 py-3 text-slate-500">
+                      {row.avgYield > 30 ? 'High Liquid Milk Bulk' : 'Premium Butterfat Tier'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        /* Visual Charts View */
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Breed Performance Chart */}
-          <div className="rounded-3xl border border-border bg-white p-6 shadow-sm dark:bg-slate-900">
-            <div className="pb-4 border-b border-border">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <div className="rounded-2xl border border-border bg-white p-5 shadow-sm dark:bg-slate-900">
+            <div className="pb-3 border-b border-border">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 {t.analytics.breedPerformance}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-400">
                 Average Daily Yield (L) vs Butterfat Content %
               </p>
             </div>
 
-            <div className="mt-5 h-64 w-full">
+            <div className="mt-4 h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={breedPerformanceData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
@@ -207,12 +220,12 @@ export function AnalyticsModule() {
           </div>
 
           {/* Efficiency Radar Chart */}
-          <div className="rounded-3xl border border-border bg-white p-6 shadow-sm dark:bg-slate-900">
-            <div className="pb-4 border-b border-border">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <div className="rounded-2xl border border-border bg-white p-5 shadow-sm dark:bg-slate-900">
+            <div className="pb-3 border-b border-border">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 Farm Operational Efficiency Radar (100-Point Index)
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-400">
                 Multi-axial evaluation of production, nutrition and health
               </p>
             </div>
@@ -241,42 +254,6 @@ export function AnalyticsModule() {
                 </RadarChart>
               </ResponsiveContainer>
             </div>
-          </div>
-        </div>
-      ) : (
-        /* List / Table View of Analytical Data */
-        <div className="overflow-hidden rounded-3xl border border-border bg-white shadow-sm dark:bg-slate-900">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
-              <thead className="border-b border-border bg-slate-50 text-[11px] font-bold text-slate-700 uppercase tracking-wider dark:bg-slate-800 dark:text-slate-300">
-                <tr>
-                  <th className="px-4 py-3.5">Breed / Species Group</th>
-                  <th className="px-4 py-3.5">Average Daily Milk</th>
-                  <th className="px-4 py-3.5">Butterfat Content</th>
-                  <th className="px-4 py-3.5">Production Cost / Liter</th>
-                  <th className="px-4 py-3.5">Profit Margin / Liter</th>
-                  <th className="px-4 py-3.5">Recommended Role</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {breedPerformanceData.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition">
-                    <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">
-                      {row.breed}
-                    </td>
-                    <td className="px-4 py-3 font-bold text-emerald-600">{row.avgYield} Liters</td>
-                    <td className="px-4 py-3 font-bold text-sky-600">{row.fat}%</td>
-                    <td className="px-4 py-3">PKR {row.costPerL} / L</td>
-                    <td className="px-4 py-3 font-bold text-emerald-600">
-                      PKR {(175 - row.costPerL).toFixed(1)} / L
-                    </td>
-                    <td className="px-4 py-3 text-[11px] text-slate-500">
-                      {row.avgYield > 30 ? 'Bulk Liquid Volume' : 'High Butterfat Premium Tier'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
         </div>
       )}

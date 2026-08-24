@@ -50,6 +50,7 @@ interface DataContextType {
   deleteAnimal: (id: string) => void;
 
   addMilkRecord: (record: Omit<MilkRecord, 'id' | 'createdAt'>) => void;
+  updateMilkRecord: (id: string, record: Partial<MilkRecord>) => void;
   deleteMilkRecord: (id: string) => void;
 
   addHealthRecord: (record: Omit<HealthRecord, 'id' | 'createdAt'>) => void;
@@ -65,6 +66,7 @@ interface DataContextType {
   deleteFeedRation: (id: string) => void;
 
   addTransaction: (tx: Omit<FinancialTransaction, 'id' | 'createdAt'>) => void;
+  updateTransaction: (id: string, tx: Partial<FinancialTransaction>) => void;
   deleteTransaction: (id: string) => void;
 
   addEmployee: (emp: Omit<Employee, 'id' | 'createdAt'>) => void;
@@ -80,11 +82,16 @@ interface DataContextType {
   deleteCropField: (id: string) => void;
 
   addAnimalScore: (score: Omit<AnimalScore, 'id' | 'createdAt'>) => void;
+  updateAnimalScore: (id: string, score: Partial<AnimalScore>) => void;
   deleteAnimalScore: (id: string) => void;
 
   markNotificationAsRead: (id: string) => void;
   markAllNotificationsAsRead: () => void;
   logActivity: (action: ActivityLogItem['action'], module: string, description: string) => void;
+  
+  // Universal 100% Farm Backup & Restore
+  restoreFullFarmData: (backupPayload: any) => void;
+  getAllFarmDataSnapshot: () => Record<string, any[]>;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
@@ -141,7 +148,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     description: string
   ) => {
     const newLog: ActivityLogItem = {
-      id: `act-${Date.now()}`,
+      id: `act-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       action,
       module,
       description,
@@ -168,7 +175,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('animals', updated);
       return updated;
     });
-    logActivity('CREATE', 'Herd', `Registered new animal ${newAnimal.tagNumber} (${newAnimal.breed})`);
+    logActivity('CREATE', 'Herd', `Registered animal ${newAnimal.tagNumber} (${newAnimal.breed})`);
   };
 
   const updateAnimal = (id: string, animalData: Partial<Animal>) => {
@@ -177,7 +184,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('animals', updated);
       return updated;
     });
-    logActivity('UPDATE', 'Herd', `Updated records for animal ID: ${id}`);
+    logActivity('UPDATE', 'Herd', `Updated animal profile ID: ${id}`);
   };
 
   const deleteAnimal = (id: string) => {
@@ -202,9 +209,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('milk', updated);
       return updated;
     });
-    // Update animal's daily avg
     updateAnimal(rec.animalId, { dailyAvgMilk: rec.yieldLiters });
-    logActivity('MILK_LOG', 'Milk', `Recorded ${rec.shift} milk yield of ${rec.yieldLiters}L for ${rec.animalTag}`);
+    logActivity('MILK_LOG', 'Milk', `Logged ${rec.shift} milk ${rec.yieldLiters}L for ${rec.animalTag}`);
+  };
+
+  const updateMilkRecord = (id: string, recordData: Partial<MilkRecord>) => {
+    setMilkRecords(prev => {
+      const updated = prev.map(m => (m.id === id ? { ...m, ...recordData } : m));
+      saveToStorage('milk', updated);
+      return updated;
+    });
+    logActivity('UPDATE', 'Milk', `Updated milk record ${id}`);
   };
 
   const deleteMilkRecord = (id: string) => {
@@ -213,6 +228,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('milk', updated);
       return updated;
     });
+    logActivity('DELETE', 'Milk', `Deleted milk yield record`);
   };
 
   // --- Health Mutators ---
@@ -227,9 +243,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('health', updated);
       return updated;
     });
-    logActivity('CREATE', 'Health', `Logged ${rec.type} (${rec.disease}) for animal ${rec.animalTag}`);
+    logActivity('CREATE', 'Health', `Logged ${rec.type} (${rec.disease}) for ${rec.animalTag}`);
 
-    // If withdrawal period, trigger notification
     if (rec.withdrawalDays > 0) {
       const notif: NotificationItem = {
         id: `notif-${Date.now()}`,
@@ -254,6 +269,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('health', updated);
       return updated;
     });
+    logActivity('UPDATE', 'Health', `Updated health treatment for record ${id}`);
   };
 
   const deleteHealthRecord = (id: string) => {
@@ -276,7 +292,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('breeding', updated);
       return updated;
     });
-    logActivity('CREATE', 'Breeding', `Recorded ${rec.eventType} event for ${rec.animalTag}`);
+    logActivity('CREATE', 'Breeding', `Logged ${rec.eventType} event for ${rec.animalTag}`);
   };
 
   const updateBreedingRecord = (id: string, data: Partial<BreedingRecord>) => {
@@ -285,6 +301,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('breeding', updated);
       return updated;
     });
+    logActivity('UPDATE', 'Breeding', `Updated breeding log ${id}`);
   };
 
   const deleteBreedingRecord = (id: string) => {
@@ -316,6 +333,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('feed', updated);
       return updated;
     });
+    logActivity('UPDATE', 'Feed', `Updated feed formulation ${id}`);
   };
 
   const deleteFeedRation = (id: string) => {
@@ -338,7 +356,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('finance', updated);
       return updated;
     });
-    logActivity('CREATE', 'Finance', `Logged ${tx.type} transaction of PKR ${tx.amount.toLocaleString()} (${tx.category})`);
+    logActivity('CREATE', 'Finance', `Logged ${tx.type} PKR ${tx.amount.toLocaleString()} (${tx.category})`);
+  };
+
+  const updateTransaction = (id: string, data: Partial<FinancialTransaction>) => {
+    setTransactions(prev => {
+      const updated = prev.map(t => (t.id === id ? { ...t, ...data } : t));
+      saveToStorage('finance', updated);
+      return updated;
+    });
+    logActivity('UPDATE', 'Finance', `Updated transaction ${id}`);
   };
 
   const deleteTransaction = (id: string) => {
@@ -361,7 +388,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('employees', updated);
       return updated;
     });
-    logActivity('CREATE', 'Employees', `Added employee profile: ${newEmp.name} (${newEmp.role})`);
+    logActivity('CREATE', 'Employees', `Added employee ${newEmp.name} (${newEmp.role})`);
   };
 
   const updateEmployee = (id: string, data: Partial<Employee>) => {
@@ -370,6 +397,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('employees', updated);
       return updated;
     });
+    logActivity('UPDATE', 'Employees', `Updated employee profile ${id}`);
   };
 
   const deleteEmployee = (id: string) => {
@@ -392,7 +420,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('inventory', updated);
       return updated;
     });
-    logActivity('CREATE', 'Inventory', `Added stock item: ${newItem.name} (${newItem.quantity} ${newItem.unit})`);
+    logActivity('CREATE', 'Inventory', `Added stock ${newItem.name}`);
   };
 
   const updateInventoryItem = (id: string, data: Partial<InventoryItem>) => {
@@ -401,7 +429,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('inventory', updated);
       return updated;
     });
-    logActivity('UPDATE', 'Inventory', `Updated inventory item ID: ${id}`);
+    logActivity('UPDATE', 'Inventory', `Updated stock item ${id}`);
   };
 
   const deleteInventoryItem = (id: string) => {
@@ -424,7 +452,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('crops', updated);
       return updated;
     });
-    logActivity('CREATE', 'Crops', `Registered field plot: ${newField.fieldName} (${newField.totalAcres} Acres)`);
+    logActivity('CREATE', 'Crops', `Added plot: ${newField.fieldName}`);
   };
 
   const updateCropField = (id: string, data: Partial<CropField>) => {
@@ -433,6 +461,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('crops', updated);
       return updated;
     });
+    logActivity('UPDATE', 'Crops', `Updated plot ${id}`);
   };
 
   const deleteCropField = (id: string) => {
@@ -455,9 +484,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('scores', updated);
       return updated;
     });
-    // Update animal's BCS
     updateAnimal(score.animalId, { bcsScore: score.bcsScore });
-    logActivity('UPDATE', 'Scoring', `Recorded BCS ${score.bcsScore} and Conformation Score ${score.overallScore} for ${score.animalTag}`);
+    logActivity('UPDATE', 'Scoring', `Logged BCS ${score.bcsScore} for ${score.animalTag}`);
+  };
+
+  const updateAnimalScore = (id: string, data: Partial<AnimalScore>) => {
+    setScores(prev => {
+      const updated = prev.map(s => (s.id === id ? { ...s, ...data } : s));
+      saveToStorage('scores', updated);
+      return updated;
+    });
+    logActivity('UPDATE', 'Scoring', `Updated scoring record ${id}`);
   };
 
   const deleteAnimalScore = (id: string) => {
@@ -468,7 +505,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  // --- Notifications Mutators ---
+  // --- Notifications ---
   const markNotificationAsRead = (id: string) => {
     setNotifications(prev => {
       const updated = prev.map(n => (n.id === id ? { ...n, isRead: true } : n));
@@ -483,6 +520,79 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveToStorage('notifications', updated);
       return updated;
     });
+  };
+
+  // --- Universal 100% Backup & Restore ---
+  const getAllFarmDataSnapshot = () => {
+    return {
+      animals,
+      milkRecords,
+      healthRecords,
+      breedingRecords,
+      feedRations,
+      transactions,
+      employees,
+      inventory,
+      crops,
+      scores,
+      notifications,
+      activities,
+    };
+  };
+
+  const restoreFullFarmData = (payload: any) => {
+    if (!payload || typeof payload !== 'object') return;
+
+    if (Array.isArray(payload.animals)) {
+      setAnimals(payload.animals);
+      saveToStorage('animals', payload.animals);
+    }
+    if (Array.isArray(payload.milkRecords)) {
+      setMilkRecords(payload.milkRecords);
+      saveToStorage('milk', payload.milkRecords);
+    }
+    if (Array.isArray(payload.healthRecords)) {
+      setHealthRecords(payload.healthRecords);
+      saveToStorage('health', payload.healthRecords);
+    }
+    if (Array.isArray(payload.breedingRecords)) {
+      setBreedingRecords(payload.breedingRecords);
+      saveToStorage('breeding', payload.breedingRecords);
+    }
+    if (Array.isArray(payload.feedRations)) {
+      setFeedRations(payload.feedRations);
+      saveToStorage('feed', payload.feedRations);
+    }
+    if (Array.isArray(payload.transactions)) {
+      setTransactions(payload.transactions);
+      saveToStorage('finance', payload.transactions);
+    }
+    if (Array.isArray(payload.employees)) {
+      setEmployees(payload.employees);
+      saveToStorage('employees', payload.employees);
+    }
+    if (Array.isArray(payload.inventory)) {
+      setInventory(payload.inventory);
+      saveToStorage('inventory', payload.inventory);
+    }
+    if (Array.isArray(payload.crops)) {
+      setCrops(payload.crops);
+      saveToStorage('crops', payload.crops);
+    }
+    if (Array.isArray(payload.scores)) {
+      setScores(payload.scores);
+      saveToStorage('scores', payload.scores);
+    }
+    if (Array.isArray(payload.notifications)) {
+      setNotifications(payload.notifications);
+      saveToStorage('notifications', payload.notifications);
+    }
+    if (Array.isArray(payload.activities)) {
+      setActivities(payload.activities);
+      saveToStorage('activities', payload.activities);
+    }
+
+    logActivity('UPDATE', 'System', 'Restored 100% farm database backup');
   };
 
   return (
@@ -506,6 +616,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         deleteAnimal,
 
         addMilkRecord,
+        updateMilkRecord,
         deleteMilkRecord,
 
         addHealthRecord,
@@ -521,6 +632,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         deleteFeedRation,
 
         addTransaction,
+        updateTransaction,
         deleteTransaction,
 
         addEmployee,
@@ -536,11 +648,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         deleteCropField,
 
         addAnimalScore,
+        updateAnimalScore,
         deleteAnimalScore,
 
         markNotificationAsRead,
         markAllNotificationsAsRead,
         logActivity,
+
+        restoreFullFarmData,
+        getAllFarmDataSnapshot,
       }}
     >
       {children}

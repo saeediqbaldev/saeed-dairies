@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Header } from '@/components/layout/Header';
 import { Sidebar, ActiveModuleId } from '@/components/layout/Sidebar';
 import { NotificationDrawer } from '@/components/layout/NotificationDrawer';
 import { ThemeCustomizerModal } from '@/components/common/ThemeCustomizerModal';
 import { AuthModal } from '@/components/common/AuthModal';
+import { BackupRestoreModal } from '@/components/common/BackupRestoreModal';
 
 import { DashboardModule } from '@/components/modules/DashboardModule';
 import { HerdModule } from '@/components/modules/HerdModule';
@@ -33,6 +34,17 @@ export default function Home() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
+
+  // Register PWA service worker on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then(() => console.log('Saeed Dairies PWA Service Worker Registered'))
+        .catch(err => console.log('Service Worker registration failed:', err));
+    }
+  }, []);
 
   // Permission guard for modules
   const checkPermission = (modId: ActiveModuleId): boolean => {
@@ -132,12 +144,13 @@ export default function Home() {
       <Sidebar activeModule={activeModule} setActiveModule={setActiveModule} />
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 flex-col overflow-hidden min-w-0">
         {/* Top Header */}
         <Header
           onOpenNotifications={() => setIsNotificationsOpen(true)}
           onOpenThemeModal={() => setIsThemeModalOpen(true)}
           onOpenAuthModal={() => setIsAuthModalOpen(true)}
+          onOpenBackupModal={() => setIsBackupModalOpen(true)}
         />
 
         {/* Dynamic Page Workspace */}
@@ -164,6 +177,11 @@ export default function Home() {
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
+      />
+
+      <BackupRestoreModal
+        isOpen={isBackupModalOpen}
+        onClose={() => setIsBackupModalOpen(false)}
       />
     </div>
   );

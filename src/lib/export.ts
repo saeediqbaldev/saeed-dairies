@@ -53,7 +53,6 @@ export function exportToExcel(filename: string, sheetName: string, columns: Expo
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName || 'Data');
 
-  // Auto-fit columns
   const colWidths = columns.map(col => {
     const maxLen = Math.max(
       col.header.length,
@@ -139,7 +138,6 @@ export function exportToPDF(
     },
     margin: { left: 40, right: 40, bottom: 40 },
     didDrawPage: dataInfo => {
-      // Footer page numbering
       const str = `Page ${dataInfo.pageNumber} of ${doc.getNumberOfPages()} - Saeed Dairies Confidential`;
       doc.setFontSize(8);
       doc.setTextColor(148, 163, 184);
@@ -154,4 +152,75 @@ export function exportToPDF(
 
   const outName = filename || title.toLowerCase().replace(/\s+/g, '_');
   doc.save(`${outName}_${new Date().toISOString().slice(0, 10)}.pdf`);
+}
+
+export function generateSalarySlipPDF(
+  employee: any,
+  monthYear: string,
+  adjustments?: { bonus?: number; deductions?: number }
+) {
+  const doc = new jsPDF('portrait', 'pt', 'a4');
+  const bonus = adjustments?.bonus || 0;
+  const deductions = adjustments?.deductions || 0;
+  const netPay = (employee.monthlySalary || 0) + bonus - deductions;
+
+  // Header Banner
+  doc.setFillColor(11, 141, 116);
+  doc.rect(0, 0, doc.internal.pageSize.getWidth(), 80, 'F');
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(22);
+  doc.setFont('helvetica', 'bold');
+  doc.text('SAEED DAIRIES', 40, 38);
+
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.text('Official Monthly Payroll & Salary Disbursement Voucher', 40, 56);
+
+  // Employee details section
+  doc.setTextColor(30, 41, 59);
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`Salary Slip: ${monthYear}`, 40, 120);
+
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`Employee Name: ${employee.name}`, 40, 145);
+  doc.text(`Designation: ${employee.role}`, 40, 162);
+  doc.text(`CNIC #: ${employee.cnic || 'On file'}`, 40, 179);
+  doc.text(`Phone: ${employee.phone}`, 320, 145);
+  doc.text(`Joining Date: ${employee.joiningDate}`, 320, 162);
+  doc.text(`Attendance Rate: ${employee.attendanceRate || 95}%`, 320, 179);
+
+  // Salary Table
+  autoTable(doc, {
+    startY: 210,
+    head: [['Description', 'Earnings (PKR)', 'Deductions (PKR)']],
+    body: [
+      ['Basic Monthly Salary', `PKR ${(employee.monthlySalary || 0).toLocaleString()}`, '—'],
+      ['Performance & Overtime Bonus', bonus > 0 ? `PKR ${bonus.toLocaleString()}` : '—', '—'],
+      ['Advance & Tax Deductions', '—', deductions > 0 ? `PKR ${deductions.toLocaleString()}` : '—'],
+      [
+        { content: 'Net Disbursed Payable', styles: { fontStyle: 'bold' } },
+        { content: `PKR ${netPay.toLocaleString()}`, styles: { fontStyle: 'bold', textColor: [11, 141, 116] } },
+        '',
+      ],
+    ],
+    theme: 'grid',
+    headStyles: { fillColor: [11, 141, 116], textColor: [255, 255, 255], fontStyle: 'bold' },
+    margin: { left: 40, right: 40 },
+  });
+
+  // Signatures
+  const finalY = (doc as any).lastAutoTable.finalY + 70;
+  doc.setDrawColor(203, 213, 225);
+  doc.line(40, finalY, 200, finalY);
+  doc.line(340, finalY, 500, finalY);
+
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Employee Signature', 80, finalY + 15);
+  doc.text('Authorised Signatory (Saeed Iqbal)', 350, finalY + 15);
+
+  doc.save(`salary_slip_${employee.name.toLowerCase().replace(/\s+/g, '_')}_${monthYear}.pdf`);
 }

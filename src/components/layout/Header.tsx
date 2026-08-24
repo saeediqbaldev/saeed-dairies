@@ -12,6 +12,7 @@ import {
   Shield,
   CheckCircle2,
   Menu,
+  Database,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useTheme } from '@/lib/theme/context';
@@ -23,12 +24,14 @@ interface HeaderProps {
   onOpenNotifications: () => void;
   onOpenThemeModal: () => void;
   onOpenAuthModal: () => void;
+  onOpenBackupModal?: () => void;
 }
 
 export function Header({
   onOpenNotifications,
   onOpenThemeModal,
   onOpenAuthModal,
+  onOpenBackupModal,
 }: HeaderProps) {
   const { t, language, setLanguage } = useI18n();
   const { mode, setMode, activeColor, toggleSidebar } = useTheme();
@@ -82,7 +85,19 @@ export function Header({
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex items-center gap-2 sm:gap-2.5">
+        {/* Universal 100% Database Backup & Restore Trigger */}
+        {onOpenBackupModal && (
+          <button
+            onClick={onOpenBackupModal}
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition"
+            title="Export 100% Backup or Restore Database"
+          >
+            <Database className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <span className="hidden md:inline">Backup & Restore</span>
+          </button>
+        )}
+
         {/* Language Switcher */}
         <div className="relative">
           <button
